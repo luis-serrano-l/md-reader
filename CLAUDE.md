@@ -187,3 +187,13 @@ file busy".
   desktop back end.
 - Front-end behaviour (clicks, panels, full screen) is not covered by tests. Say so when it was
   not tried in a browser.
+
+## Modern Web Guidance (frontend)
+
+Before writing or changing HTML, CSS or client-side JS, use the
+`modern-web-guidance` skill (installed as a user-level plugin): search with
+`npx -y modern-web-guidance@latest search "<2-5 word capability>"`, then
+`retrieve` the matching guide ids and follow them. Prefer native platform
+features (`<dialog>`, popover, anchor positioning, container queries, view
+transitions, `:user-invalid`) over custom JS or new dependencies. Skip it for
+backend, tooling and tests.
