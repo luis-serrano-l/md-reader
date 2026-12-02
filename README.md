@@ -115,6 +115,7 @@ same way, through its API; nothing is cloned and `git` is not needed.
 | Control | What it does |
 |---|---|
 | Panel, left edge of the bar | Show or hide the list of notes |
+| Magnifying glass, or `Ctrl+F` | Find in note: a field for the text to look for. Every match is highlighted; `Enter` goes to the next, `Shift+Enter` to the previous, `Esc` closes. In a browser, `Ctrl+F` once more from the field gives the browser's own search |
 | − 100% + | Zoom the note, in full screen too (`Ctrl` with `+`, `-` or `0` in the desktop app) |
 | Printer | Print the note, or save it as a PDF from the print dialog |
 | Sliders | View (continuous or pages), fonts and colours. In pages view `Page Up` / `Page Down` move one page |

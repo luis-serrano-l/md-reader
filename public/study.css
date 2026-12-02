@@ -33,6 +33,9 @@
   --hl-number: #8a2d2d;
   --hl-title: #7a4a14;
   --hl-meta: #6b4a8a;
+  --find: #f7dc6f;            /* a match of the search, the one it is at, and the text on both */
+  --find-current: #f59a23;
+  --find-ink: #1c1b18;
   --font-body: "Bitstream Charter", "DejaVu Serif", Georgia, serif;
   --font-head: "Noto Sans", "DejaVu Sans", sans-serif;
   --font-mono: "Fira Code", "DejaVu Sans Mono", monospace;
@@ -157,3 +160,8 @@
   scroll-snap-align: start; scroll-margin-top: 0;
 }
 .app.book .sheet.paged > .page::after { bottom: max(calc(var(--pad-y) * 0.3), env(safe-area-inset-bottom)); }
+
+/* Find in note: the matches are highlights over the text (app.js), not elements. The values
+   after the comma are for a browser whose highlights do not read the sheet's variables. */
+::highlight(mdr-find) { background-color: var(--find, #f7dc6f); color: var(--find-ink, #1c1b18); }
+::highlight(mdr-find-current) { background-color: var(--find-current, #f59a23); color: var(--find-ink, #1c1b18); }

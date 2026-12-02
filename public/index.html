@@ -31,6 +31,14 @@
         <button type="button" class="crumb" id="mdr-crumb"></button>
         <span class="bar-gap" aria-hidden="true"></span>
         <span class="page-info" id="mdr-page-info" hidden></span>
+        <search class="find" id="mdr-find-box">
+          <input type="search" id="mdr-find-input" placeholder="Find in note" aria-label="Find in note" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+          <span class="find-count" id="mdr-find-count" role="status"></span>
+          <button type="button" class="icon-btn" id="mdr-find-prev" data-icon="up" title="Previous match (Shift+Enter)" aria-label="Previous match"></button>
+          <button type="button" class="icon-btn" id="mdr-find-next" data-icon="down" title="Next match (Enter)" aria-label="Next match"></button>
+          <button type="button" class="icon-btn" id="mdr-find-close" data-icon="close" title="Close the search (Esc)" aria-label="Close the search"></button>
+        </search>
+        <button type="button" class="icon-btn" id="mdr-find" data-icon="search" title="Find in note (Ctrl+F)" aria-label="Find in note" aria-pressed="false"></button>
         <div class="zoom" role="group" aria-label="Zoom">
           <button type="button" class="icon-btn" id="mdr-zoom-out" data-icon="minus" title="Smaller" aria-label="Smaller"></button>
           <button type="button" class="zoom-value" id="mdr-zoom-reset" title="Back to 100%">100%</button>

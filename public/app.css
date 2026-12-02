@@ -143,6 +143,16 @@ details[open] > summary::before { transform: rotate(45deg); margin-bottom: 3px; 
 .bar-gap { flex: 1; }
 .crumb b { color: var(--ui-ink); font-weight: 600; }
 .page-info { margin: 0 5px; color: var(--ui-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* Find in note: the field and its buttons, shown by the search icon or Ctrl+F (.finding). */
+.find { display: none; flex: 0 1 auto; align-items: center; gap: 3px; min-width: 0; }
+.bar.finding .find { display: flex; }
+.find input { flex: 0 1 233px; width: 233px; min-width: 89px; height: var(--btn); padding: 0 13px; font: inherit; font-size: var(--text-s);
+              border: 1px solid var(--ui-line); border-radius: var(--radius); background: var(--ui-field); color: var(--ui-ink);
+              appearance: none; -webkit-appearance: none; }
+.find input::placeholder { color: var(--ui-muted); opacity: 1; }
+.find input:focus-visible { outline-offset: 0; }
+.find-count { flex: none; min-width: 55px; padding: 0 5px; text-align: center; font-size: var(--text-s); color: var(--ui-muted);
+              font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* Smaller, the size, larger: one control. */
 .zoom { display: flex; align-items: center; border-radius: var(--radius); background: var(--ui-btn); }
 .zoom .icon-btn:hover, .zoom-value:hover { background: var(--ui-btn-hover); }
@@ -260,6 +270,10 @@ details[open] > summary::before { transform: rotate(45deg); margin-bottom: 3px; 
   .bar-sep { margin: 0 2px; }
   .zoom-value { min-width: 43px; }
   .page-info { margin: 0 2px; }
+  /* The search takes the bar's place. */
+  .bar.finding > :not(.find) { display: none; }
+  .bar.finding .find { flex: 1; }
+  .find input { flex: 1; width: auto; }
 }
 @media (max-width: 480px) {
   .zoom-value, .bar-sep { display: none; }
@@ -275,6 +289,7 @@ details[open] > summary::before { transform: rotate(45deg); margin-bottom: 3px; 
 @media (pointer: coarse) {
   .icon-btn, .zoom-value { width: var(--tap); height: var(--tap); }
   .zoom-value { width: auto; }
+  .find input { height: var(--tap); font-size: 16px; } /* 16px: an iPhone does not zoom into the field */
   .file, .root summary, .dir summary { padding-top: 8px; padding-bottom: 8px; }
   /* Room for the buttons of the source; --actions is how many it has (set in app.js). */
   .root > details > summary { padding-right: calc(var(--actions, 1) * 35px + 5px); }
@@ -285,7 +300,7 @@ details[open] > summary::before { transform: rotate(45deg); margin-bottom: 3px; 
 /* A short window (a phone on its side): the bar and the paddings give their room to the note. */
 @media (max-height: 520px) {
   .bar { padding-top: calc(3px + env(safe-area-inset-top)); padding-bottom: 3px; }
-  .icon-btn, .zoom-value { height: var(--btn); }
+  .icon-btn, .zoom-value, .find input { height: var(--btn); }
   .bar .icon-btn { width: var(--btn); }
   .zoom-value, .crumb-root { display: none; }
   .desk { padding-top: 8px; padding-bottom: calc(34px + env(safe-area-inset-bottom)); }

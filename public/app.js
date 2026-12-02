@@ -5,6 +5,7 @@ import { createRenderer } from './render.js';
 import { paginate, currentPage } from './pages.js';
 import { icon, setIcon, fillIcons } from './icons.js';
 import { isRef } from './github-url.js';
+import { findMatches } from './find.js';
 import { PRESETS, FONTS, SIZE, MARGINS, LEADING, COLORS, DEFAULTS, normalize, variables, shownColor, shownLeading } from './settings.js';
 
 const render = createRenderer({
@@ -236,6 +237,7 @@ function closeDoc() {
   state.headings = [];
   state.html = '';
   state.toc = [];
+  closeFind();
   sheet.hidden = true;
   sheet.replaceChildren();
   sheet.classList.remove('paged');
@@ -483,6 +485,7 @@ function layout({ paged = state.paged, keepPlace = false, place, after } = {}) {
     else showContinuous();
     if (at !== undefined) showPlace(at);
     after?.();
+    if (find.open) runFind({ keep: true }); // the note's text is new nodes
     lastWidth = sheet.getBoundingClientRect().width;
     updateSpy();
     updatePageInfo();
@@ -848,6 +851,7 @@ async function printDoc() {
 }
 $('mdr-print').addEventListener('click', printDoc);
 window.addEventListener('beforeprint', () => {
+  clearFindMarks();
   // Reached without the button (Ctrl+P, the browser's menu): the sheet is rebuilt at once.
   if (sheet.classList.contains('paged')) {
     const place = readingPlace();
@@ -858,6 +862,148 @@ window.addEventListener('beforeprint', () => {
 });
 window.addEventListener('afterprint', () => {
   if (state.paged && !sheet.classList.contains('paged')) relayout();
+  else if (find.open) runFind({ keep: true });
+});
+
+// ---------- Find in note ----------
+// The search icon or Ctrl+F shows a field in the top bar. Every match in the note is marked
+// with the CSS Custom Highlight API: ranges over the text, the note's elements stay as they
+// are, so cutting pages and the reading place are not disturbed. A layout makes new text
+// nodes, so layout() searches again. Where the API is missing, the current match is selected.
+const bar = $('mdr-bar');
+const findButton = $('mdr-find');
+const findInput = $('mdr-find-input');
+const findCount = $('mdr-find-count');
+const FIND_BLOCKS = 'p, li, pre, h1, h2, h3, h4, h5, h6, td, th, dt, dd, figcaption';
+const canHighlight = typeof Highlight === 'function' && Boolean(window.CSS?.highlights);
+const find = { open: false, ranges: [], current: -1 };
+// The two highlights stay registered and are filled and emptied: WebKit paints again when a
+// highlight's own ranges change, but not when a highlight is taken out of the registry.
+const marks = canHighlight ? { all: new Highlight(), current: new Highlight() } : null;
+if (marks) {
+  marks.current.priority = 1;
+  CSS.highlights.set('mdr-find', marks.all);
+  CSS.highlights.set('mdr-find-current', marks.current);
+}
+
+// The text nodes of the note, grouped by the block they are in.
+function findBlocks() {
+  const walker = document.createTreeWalker(sheet, NodeFilter.SHOW_TEXT);
+  const groups = [];
+  let last = null;
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const block = node.parentElement.closest(FIND_BLOCKS) || sheet;
+    if (block !== last) groups.push([]);
+    last = block;
+    groups.at(-1).push(node);
+  }
+  return groups;
+}
+
+function clearFindMarks() {
+  if (marks) {
+    marks.all.clear();
+    marks.current.clear();
+  } else if (find.ranges.length) window.getSelection().removeAllRanges();
+  find.ranges = [];
+}
+
+// Marks match `index` as the current one and, with `scroll`, brings it on screen.
+function showMatch(index, { scroll = true } = {}) {
+  const total = find.ranges.length;
+  find.current = total ? (index + total) % total : -1;
+  const range = find.ranges[find.current];
+  findCount.textContent = range ? `${find.current + 1} / ${total}` : findInput.value.trim() ? 'No matches' : '';
+  if (marks) {
+    marks.current.clear();
+    if (range) marks.current.add(range);
+  } else {
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    if (range) selection.addRange(range);
+  }
+  if (!range || !scroll) return;
+  if (isBook()) return showPageOf(range.startContainer.parentElement);
+  const spot = range.getBoundingClientRect();
+  const box = desk.getBoundingClientRect();
+  // In full screen the top bar lies over the top of the note.
+  const top = box.top + (isFull() ? bar.getBoundingClientRect().height : 0) + 8;
+  if (spot.top < top || spot.bottom > box.bottom - 8) desk.scrollTop += spot.top + spot.height / 2 - (box.top + box.height / 2);
+}
+
+// Searches the note for what the field says. `keep`: after a new layout, the same match
+// stays the current one and nothing scrolls. Otherwise the current one is the first match
+// from where the last one was, or from the top of what is on screen.
+function runFind({ keep = false } = {}) {
+  const before = find.ranges[find.current];
+  const groups = state.current ? findBlocks() : [];
+  const found = findMatches(groups.map((nodes) => nodes.map((node) => node.data)), findInput.value);
+  if (!marks && find.ranges.length) window.getSelection().removeAllRanges();
+  find.ranges = found.map((match) => {
+    const range = new Range();
+    range.setStart(groups[match.block][match.start.node], match.start.offset);
+    range.setEnd(groups[match.block][match.end.node], match.end.offset);
+    return range;
+  });
+  if (marks) {
+    marks.all.clear();
+    for (const range of find.ranges) marks.all.add(range);
+  }
+  if (keep) return showMatch(Math.min(Math.max(find.current, 0), find.ranges.length - 1), { scroll: false });
+  let index = -1;
+  if (before?.startContainer.isConnected) {
+    index = find.ranges.findIndex((range) => range.compareBoundaryPoints(Range.START_TO_START, before) >= 0);
+  } else {
+    const box = desk.getBoundingClientRect();
+    const book = isBook();
+    index = find.ranges.findIndex((range) => {
+      const spot = range.getBoundingClientRect();
+      return book ? spot.right > box.left + 1 : spot.bottom > box.top;
+    });
+  }
+  showMatch(Math.max(index, 0));
+}
+
+function openFind() {
+  if (!state.current) return;
+  if (isFull()) app.classList.add('chrome'); // the bar, over the note
+  bar.classList.add('finding');
+  findButton.setAttribute('aria-pressed', 'true');
+  findInput.focus();
+  findInput.select();
+  if (find.open) return;
+  find.open = true;
+  find.current = -1;
+  runFind();
+}
+function closeFind() {
+  if (!find.open) return;
+  find.open = false;
+  const focused = bar.contains(document.activeElement);
+  bar.classList.remove('finding');
+  findButton.setAttribute('aria-pressed', 'false');
+  clearFindMarks();
+  find.current = -1;
+  findCount.textContent = '';
+  if (focused) desk.focus();
+}
+findButton.addEventListener('click', () => (find.open ? closeFind() : openFind()));
+$('mdr-find-close').addEventListener('click', closeFind);
+$('mdr-find-prev').addEventListener('click', () => showMatch(find.current - 1));
+$('mdr-find-next').addEventListener('click', () => showMatch(find.current + 1));
+let findFrame = 0;
+findInput.addEventListener('input', () => {
+  cancelAnimationFrame(findFrame);
+  findFrame = requestAnimationFrame(() => find.open && runFind());
+});
+findInput.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    showMatch(find.current + (event.shiftKey ? -1 : 1));
+  } else if (event.key === 'Escape') {
+    event.preventDefault();
+    closeFind();
+  }
 });
 
 // ---------- Full screen ----------
@@ -916,6 +1062,7 @@ const fullscreenButton = $('mdr-fullscreen');
 function setReading(on) {
   if (on === isFull()) return;
   const place = readingPlace();
+  if (on) closeFind(); // the bar goes away
   app.classList.toggle('reading', on);
   app.classList.remove('chrome', 'list');
   setIcon(fullscreenButton, on ? 'shrink' : 'expand');
@@ -959,9 +1106,19 @@ document.addEventListener('keydown', (event) => {
     else zoomIn();
     return;
   }
+  // Ctrl+F: the search field. In a browser, once more from the field gives the browser's own.
+  if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && (event.key === 'f' || event.key === 'F')) {
+    if (!state.current || document.querySelector('dialog[open]')) return;
+    if (backend.kind !== 'tauri' && document.activeElement === findInput) return;
+    event.preventDefault();
+    openFind();
+    return;
+  }
   if (event.ctrlKey || event.metaKey || event.altKey || document.querySelector('dialog[open]')) return;
   if (event.target.closest?.('input, textarea, select')) return;
-  if (event.key === 'f' || event.key === 'F') toggleFullscreen();
+  // Esc closes the search first, wherever the focus is; once more leaves full screen.
+  if (event.key === 'Escape' && find.open) closeFind();
+  else if (event.key === 'f' || event.key === 'F') toggleFullscreen();
   else if (event.key === 'F11' && backend.kind === 'tauri') {
     event.preventDefault();
     toggleFullscreen();
@@ -983,7 +1140,7 @@ desk.addEventListener('click', (event) => {
   if (!isFull()) {
     if (middle && isTouch()) toggleFullscreen();
   } else if (isBook() && !app.classList.contains('chrome') && (x < EDGE || x > 1 - EDGE)) turnPage(x < EDGE ? -1 : 1);
-  else app.classList.toggle('chrome');
+  else if (!app.classList.toggle('chrome')) closeFind();
 });
 
 // ---------- Sources from GitHub ----------

@@ -97,6 +97,14 @@ file busy".
   second half of a split block has class `cont`. `app.js` always lays the note out again from
   the rendered HTML (`layout()`), so a view change, a font change or printing never works on
   already-cut pages. It needs a real browser layout, so it has no unit test.
+- `public/find.js`: find in note. `findMatches(blocks, query)`, pure, tested in
+  `test/find.test.js`: the text nodes of each block in, positions out (case ignored, a match
+  may cross inline elements, never two blocks). `app.js` ("Find in note") turns them into
+  ranges and marks them with the CSS Custom Highlight API (`mdr-find`, `mdr-find-current`,
+  styled in `study.css`), so the note's DOM is never changed. The two `Highlight` objects stay
+  registered and are emptied and filled (`clear()`, `add()`): WebKitGTK does not paint again
+  when one is removed from `CSS.highlights`. A layout makes new text nodes:
+  `layout()` searches again, and code that rebuilds the sheet outside it must too.
 - `public/icons.js`: the icons of the shell, as SVG path data. `icon(name)` builds the element
   with DOM calls (no inline style); a button in `index.html` names its icon with `data-icon`.
 - `public/settings.js`: fonts, colours and the page (margins, space between lines, lines spread
