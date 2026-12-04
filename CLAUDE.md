@@ -69,7 +69,9 @@ file busy".
   (`pick_folder`, `open_external`), never from the page.
 - **No server.** Nothing in this project listens on a port. Do not add one without asking.
 - **No raw HTML from notes.** markdown-it runs with `html: false`; the front end assigns the
-  rendered HTML with `innerHTML` and relies on that.
+  rendered HTML with `innerHTML` and relies on that. The one exception is read, not passed on:
+  an `<img>` tag with quoted attributes becomes the same token as `![alt](src)` (`mdr_img` in
+  `render.js`), keeping only `src`, `alt`, `title` and a width, the width as an attribute.
 - **No inline styles or inline scripts.** The page's Content-Security-Policy forbids them (set
   in `src-tauri/tauri.conf.json` for the desktop app; the web version adds its own as a
   `<meta>` from `web-backend.js`, since a static host sends none; keep the two in step: both

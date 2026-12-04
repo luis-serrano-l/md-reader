@@ -108,6 +108,7 @@
 
 .sheet hr { border: 0; border-top: 1px solid var(--rule); margin: 16pt 0; }
 .sheet img { max-width: 80%; height: auto; display: block; margin: 10pt auto; }
+.sheet img[width] { max-width: 100%; }                 /* a width the note asks for */
 .sheet img.diagram { max-width: 100%; width: 100%; }   /* diagrams: full text width */
 .sheet img.missing { display: inline; margin: 0; font-style: italic; color: var(--code-ink); }
 .sheet .diagram-block { break-inside: avoid; }

@@ -58,6 +58,23 @@ test('raw HTML and script URLs in a note are not rendered', () => {
   assert.doesNotMatch(html, /<script|<img|href="javascript/);
 });
 
+test('an <img> tag is read as an image: guarded src, width as an attribute, nothing else kept', () => {
+  const { html } = render(
+    '<img src="figs/fig1.png" alt="Fig. 1, Part 1" style="width:85%" onerror="alert(1)" class="x">\n',
+  );
+  assert.match(html, /<p><img src="\/asset\?root=r1&amp;path=notes%2Ffigs%2Ffig1\.png" alt="Fig\. 1, Part 1" width="85%" loading="lazy"><\/p>/);
+  assert.doesNotMatch(html, /style=|onerror|class=/);
+  assert.match(render('<img src="a.png" width="300"/>').html, /width="300"/);
+  assert.match(render("<img src='a.png' style='color:red; width: 40px'>").html, /width="40"/);
+  assert.doesNotMatch(render('<img src="a.png" style="width:expression(1)">').html, /width=/);
+  assert.match(render('<img alt="x" src="d/x.svg">').html, /class="diagram"/);
+  assert.match(render('<img src="../../etc/passwd.png">', 'a.md').html, /src="" alt="" loading="lazy" class="missing"/);
+  assert.match(render('<img src="notes.pdf">').html, /src=""/);
+  assert.doesNotMatch(render('<img src="javascript:alert(1)">').html, /<img/);
+  assert.doesNotMatch(render('<img alt="no src">').html, /<img/);
+  assert.match(render('`<img src="a.png">`').html, /<code>&lt;img/);
+});
+
 test('code blocks are highlighted when the language is known', () => {
   const { html } = render('```c\nint main(void) { return 0; }\n```\n');
   assert.match(html, /<pre><code class="language-c">.*hljs-/s);

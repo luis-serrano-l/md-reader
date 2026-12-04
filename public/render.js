@@ -11,6 +11,12 @@ export const IMAGE_EXTS = new Set(['.svg', '.png', '.jpg', '.jpeg', '.gif', '.we
 
 const HAS_SCHEME = /^[a-z][a-z0-9+.-]*:/i;
 
+// <img …> with quoted attribute values only; anything else stays text.
+const IMG_TAG = /^<img((?:\s+[a-z][a-z0-9-]*(?:\s*=\s*(?:"[^"<>]*"|'[^'<>]*'))?)+)\s*\/?>/i;
+const IMG_ATTR = /([a-z][a-z0-9-]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'))?/gi;
+const IMG_WIDTH = /^\d{1,4}%?$/;
+const IMG_STYLE_WIDTH = /(?:^|;)\s*width\s*:\s*(\d{1,4}(?:\.\d+)?)(%|px)\s*(?:;|$)/i;
+
 function dirname(p) {
   const i = p.lastIndexOf('/');
   return i < 0 ? '' : p.slice(0, i);
@@ -134,6 +140,37 @@ export function createRenderer({ MarkdownIt, hljs, taskLists }) {
       return '';
     },
   }).use(taskLists, { enabled: false });
+
+  // The one piece of HTML a note may use: <img src="…" alt="…" width="…">, as GitHub shows it.
+  // The tag is not passed on: it is read into the same token as ![alt](src), so the image goes
+  // through rewriteImage like any other. Only src, alt, title and a width (attribute, or
+  // style="width: N%") are kept, the width as an attribute since inline styles are forbidden.
+  md.inline.ruler.before('html_inline', 'mdr_img', (state, silent) => {
+    if (state.src.charCodeAt(state.pos) !== 0x3c /* < */) return false;
+    const m = IMG_TAG.exec(state.src.slice(state.pos, state.pos + 2000));
+    if (!m) return false;
+    const attrs = {};
+    for (const [, name, dq, sq] of m[1].matchAll(IMG_ATTR)) {
+      const key = name.toLowerCase();
+      if (!(key in attrs)) attrs[key] = dq ?? sq ?? '';
+    }
+    if (!attrs.src || !md.validateLink(attrs.src)) return false;
+    if (!silent) {
+      const token = state.push('image', 'img', 0);
+      token.attrs = [['src', md.normalizeLink(attrs.src)], ['alt', '']];
+      const alt = new state.Token('text', '', 0);
+      alt.content = attrs.alt || '';
+      token.children = [alt];
+      token.content = alt.content;
+      if (attrs.title) token.attrSet('title', attrs.title);
+      const width = IMG_WIDTH.test(attrs.width || '')
+        ? attrs.width
+        : IMG_STYLE_WIDTH.exec(attrs.style || '')?.slice(1, 3).join('').replace(/px$/i, '');
+      if (width) token.attrSet('width', width);
+    }
+    state.pos += m[0].length;
+    return true;
+  });
 
   // Heading ids and the outline.
   md.core.ruler.push('mdr_headings', (state) => {
