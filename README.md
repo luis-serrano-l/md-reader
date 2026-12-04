@@ -136,6 +136,8 @@ outer fifth of the screen on either side, or use `←` `→`, `Page Up` `Page Do
 device keeps your place. Continuous view stays one sheet that scrolls down.
 
 The open note reloads by itself when the file changes on disk and keeps its scroll position.
+In the desktop app the list of a local folder follows the disk too: a note that is added,
+removed or renamed shows without a click.
 Links to other `.md` files open inside the app; web links open in a new tab (in the
 desktop app, in your browser).
 

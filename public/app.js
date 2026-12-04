@@ -105,18 +105,57 @@ async function loadRoots() {
       wrap.style.setProperty('--actions', actions.children.length); // room for them on a touch screen
       wrap.dataset.root = root.id;
       root.el = wrap;
-      try {
-        const tree = await backend.tree(root.id);
-        if (!tree.nodes.length) body.append(el('p', { className: 'root-note', textContent: 'No .md files in this folder.' }));
-        else body.append(renderTree(root.id, tree.nodes));
-        if (tree.truncated) body.append(el('p', { className: 'root-note', textContent: 'Large folder: list cut short.' }));
-      } catch (err) {
-        body.append(el('p', { className: 'root-note', textContent: err.message }));
-      }
+      root.body = body;
+      await fillTree(root);
     }),
   );
   rootsEl.append(...state.roots.map((r) => r.el));
   markActive();
+}
+
+// Reads the notes of a source and shows them below its name. Returns false when the list is
+// the one already shown, which is then left alone.
+async function fillTree(root) {
+  let tree = null;
+  let error = '';
+  try {
+    tree = await backend.tree(root.id);
+  } catch (err) {
+    error = err.message;
+  }
+  const key = JSON.stringify(tree || error);
+  if (key === root.treeKey) return false;
+  root.treeKey = key;
+  const note = (textContent) => el('p', { className: 'root-note', textContent });
+  if (!tree) root.body.replaceChildren(note(error));
+  else {
+    root.body.replaceChildren(tree.nodes.length ? renderTree(root.id, tree.nodes) : note('No .md files in this folder.'));
+    if (tree.truncated) root.body.append(note('Large folder: list cut short.'));
+  }
+  return true;
+}
+
+// ---------- Local sources follow the disk (desktop app) ----------
+// A note added to a folder, removed from it or renamed shows in the list without a click. The
+// open note is not touched here: its own watch says when it changed or went.
+
+const treeTimers = new Map();
+async function refreshTree(id) {
+  const root = state.roots.find((r) => r.id === id);
+  if (!root?.body || root.github) return;
+  const closed = [...root.body.querySelectorAll('details.dir:not([open])')].map((d) => d.dataset.path);
+  if (!(await fillTree(root))) return;
+  for (const dir of root.body.querySelectorAll('details.dir')) if (closed.includes(dir.dataset.path)) dir.open = false;
+  markActive();
+}
+if (backend.watchTrees) {
+  // Saving many files makes many events: the list is read once, after the last of them.
+  backend.watchTrees((id) => {
+    clearTimeout(treeTimers.get(id));
+    treeTimers.set(id, setTimeout(() => refreshTree(id), 300));
+  });
+  // For what no watch tells (a folder too large to watch all of it, or one that came back).
+  window.addEventListener('focus', () => state.roots.forEach((root) => refreshTree(root.id)));
 }
 
 // What kind of source an entry is, shown next to its name. A plain folder needs no label.
@@ -131,14 +170,12 @@ function renderTree(rootId, nodes) {
   const list = el('ul', { className: 'tree' });
   for (const node of nodes) {
     if (node.type === 'dir') {
-      list.append(
-        el('li', {}, [
-          el('details', { className: 'dir', open: true }, [
-            el('summary', { textContent: node.name }),
-            renderTree(rootId, node.children),
-          ]),
-        ]),
-      );
+      const dir = el('details', { className: 'dir', open: true }, [
+        el('summary', { textContent: node.name }),
+        renderTree(rootId, node.children),
+      ]);
+      dir.dataset.path = node.path; // which folders were closed is kept when the list is read again
+      list.append(el('li', {}, [dir]));
     } else {
       const stem = node.name.replace(/\.md$/i, '');
       const button = el('button', { type: 'button', className: 'file' }, [

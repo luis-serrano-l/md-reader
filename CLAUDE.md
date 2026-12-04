@@ -137,7 +137,11 @@ file busy".
   `list_roots`, `add_root`, `add_file`, `remove_root`, `tree`, `read_doc`, `watch_doc`,
   `unwatch_doc`, `get_settings`, `save_settings`, `get_github_sources`, `save_github_sources`,
   `github_token`, `set_github_token`, `clear_github_token`, `pick_folder`, `pick_file`,
-  `open_external`, `set_fullscreen`; the `mdr://` protocol serves images; a `doc-changed` event tells the page that the open note changed on disk.
+  `open_external`, `set_fullscreen`; the `mdr://` protocol serves images; a `doc-changed` event tells the page that the open note changed on disk. `tree` also
+  watches the folders it read (`watch_tree`; the list comes from the walk in `roots.rs`, never
+  from the page) and a `tree-changed` event names a source whose notes or folders were added,
+  removed or renamed; the page reads that list again (`refreshTree()` in `app.js`, also when
+  the window gets the focus).
 - `src-tauri/src/roots.rs`: the list of local sources (load/save of the config file), the path
   guard, the file tree, and the keys `settings` and `github` of the config file, each stored
   as the page gives it. `src-tauri/src/token.rs`: the token file.

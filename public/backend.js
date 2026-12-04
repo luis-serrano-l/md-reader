@@ -23,6 +23,8 @@
 //   fillImages(container, note)-> promise; gives the images of a private repository their
 //                                 addresses where no service worker does (`note` names the open note)
 //   watch(rootId, path, fn)    -> stop function; fn runs when the note changes on disk
+//   watchTrees(fn)             -> desktop only; fn(rootId) runs when a note or a folder of a local
+//                                 source was added, removed or renamed on disk
 //   setFullscreen(on)          -> whether the window (or the browser) is in full screen afterwards
 //   getSettings()              -> the stored fonts-and-colours object (may be empty)
 //   saveSettings(settings)
@@ -64,6 +66,10 @@ function tauriBackend({ core, event }) {
         unlisten.then((stop) => stop());
         call('unwatch_doc', { root, path }).catch(() => {});
       };
+    },
+    // The back end watches the folders of a source from the moment its tree is read.
+    watchTrees(onChange) {
+      event.listen('tree-changed', ({ payload }) => onChange(payload.root));
     },
     getSettings: () => call('get_settings'),
     saveSettings: (settings) => call('save_settings', { settings }),

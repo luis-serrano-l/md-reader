@@ -23,6 +23,7 @@ const commands = {
   watch_doc: () => null,
   unwatch_doc: () => null,
 };
+const listeners = {};
 globalThis.window = {
   __TAURI__: {
     core: {
@@ -33,7 +34,12 @@ globalThis.window = {
       },
       convertFileSrc: (path, scheme) => `${scheme}://localhost/${path}`,
     },
-    event: { listen: async () => () => {} },
+    event: {
+      listen: async (name, fn) => {
+        listeners[name] = fn;
+        return () => {};
+      },
+    },
   },
 };
 
@@ -110,4 +116,11 @@ test('desktop: removing a GitHub source changes the kept list and runs no comman
   await backend.removeRoot(LOCAL);
   assert.deepEqual(calls, ['save_github_sources', 'remove_root']);
   await assert.rejects(backend.readDoc(source.id, 'a.md'), /Unknown folder/);
+});
+
+test('desktop: a change in the folders of a local source names that source to the page', () => {
+  const changed = [];
+  backend.watchTrees((id) => changed.push(id));
+  listeners['tree-changed']({ payload: { root: LOCAL } });
+  assert.deepEqual(changed, [LOCAL]);
 });

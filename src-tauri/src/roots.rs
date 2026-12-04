@@ -20,6 +20,9 @@ pub const IMAGE_EXTS: &[&str] = &["svg", "png", "jpg", "jpeg", "gif", "webp"];
 const SKIP_DIRS: &[&str] = &["node_modules"];
 const MAX_TREE_DEPTH: usize = 8;
 const MAX_TREE_FILES: usize = 5000;
+/// Folders of one source that are watched for new and removed notes. Past it the list of a
+/// very large folder is only read again when the window gets the focus.
+const MAX_TREE_DIRS: usize = 2048;
 const MAX_SETTINGS_BYTES: usize = 8 * 1024;
 /// Room for many large repositories: a source keeps the path and the id of each of its notes.
 const MAX_GITHUB_BYTES: usize = 16 * 1024 * 1024;
@@ -111,6 +114,10 @@ pub enum Node {
 pub struct Tree {
     pub nodes: Vec<Node>,
     pub truncated: bool,
+    /// The folders that were read to make the list (for a single file, the one it is in): a
+    /// note that appears or goes shows as a change in one of them. Not sent to the page.
+    #[serde(skip)]
+    pub dirs: Vec<PathBuf>,
 }
 
 #[derive(Debug)]
@@ -427,18 +434,33 @@ impl RootStore {
                 return fail(Kind::NotFound, "The file no longer exists.");
             }
             let name = root.path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-            return Ok(Tree { nodes: vec![Node::File { name: name.clone(), path: name }], truncated: false });
+            let dirs = root.path.parent().map(Path::to_path_buf).into_iter().collect();
+            return Ok(Tree { nodes: vec![Node::File { name: name.clone(), path: name }], truncated: false, dirs });
         }
         if !root.path.is_dir() {
             return fail(Kind::NotFound, "The folder no longer exists.");
         }
         let mut left = MAX_TREE_FILES;
-        let nodes = walk(&root.path, "", 0, &mut left);
-        Ok(Tree { nodes, truncated: left == 0 })
+        let mut dirs = Vec::new();
+        let nodes = walk(&root.path, "", 0, &mut left, &mut dirs);
+        Ok(Tree { nodes, truncated: left == 0, dirs })
     }
 }
 
-fn walk(abs: &Path, rel: &str, depth: usize, left: &mut usize) -> Vec<Node> {
+/// Whether something that appeared or went at this path can change a list of notes: a `.md`
+/// file or a folder, outside what `walk` skips.
+pub fn may_change_tree(path: &Path) -> bool {
+    let Some(name) = path.file_name().and_then(|n| n.to_str()) else { return false };
+    if name.starts_with('.') || SKIP_DIRS.contains(&name) {
+        return false;
+    }
+    has_ext(path, DOC_EXTS) || path.is_dir()
+}
+
+fn walk(abs: &Path, rel: &str, depth: usize, left: &mut usize, seen: &mut Vec<PathBuf>) -> Vec<Node> {
+    if seen.len() < MAX_TREE_DIRS {
+        seen.push(abs.to_path_buf());
+    }
     let mut dirs: Vec<(String, Node)> = Vec::new();
     let mut files: Vec<(String, Node)> = Vec::new();
     let Ok(entries) = fs::read_dir(abs) else { return Vec::new() };
@@ -456,7 +478,7 @@ fn walk(abs: &Path, rel: &str, depth: usize, left: &mut usize) -> Vec<Node> {
             if SKIP_DIRS.contains(&name.as_str()) || depth >= MAX_TREE_DEPTH {
                 continue;
             }
-            let children = walk(&entry.path(), &child_rel, depth + 1, left);
+            let children = walk(&entry.path(), &child_rel, depth + 1, left, seen);
             if !children.is_empty() {
                 dirs.push((name.clone(), Node::Dir { name, path: child_rel, children }));
             }
@@ -623,6 +645,26 @@ mod tests {
         let mut paths = Vec::new();
         flatten(&f.store.tree(&f.id).unwrap().nodes, &mut paths);
         assert_eq!(paths, ["sub/c.md", "a.md", "B.MD"]);
+    }
+
+    #[test]
+    fn tree_names_the_folders_it_read_and_what_can_change_it() {
+        let mut f = fixture();
+        let mut dirs = f.store.tree(&f.id).unwrap().dirs;
+        dirs.sort();
+        // A folder without notes is watched too: one may appear in it.
+        assert_eq!(dirs, ["", "diagrams", "empty", "sub"].map(|d| if d.is_empty() { f.root.clone() } else { f.root.join(d) }));
+
+        let file = f.store.add_file(f.root.join("sub/c.md").to_str().unwrap()).unwrap().id;
+        assert_eq!(f.store.tree(&file).unwrap().dirs, [f.root.join("sub")]);
+
+        assert!(may_change_tree(&f.root.join("new.md")), "a note, even one that is gone");
+        assert!(may_change_tree(&f.root.join("sub")));
+        assert!(!may_change_tree(&f.root.join("a.pdf")));
+        assert!(!may_change_tree(&f.root.join("gone-folder-or-temp-file")));
+        assert!(!may_change_tree(&f.root.join(".hidden")));
+        assert!(!may_change_tree(&f.root.join(".a.md.swp")));
+        assert!(!may_change_tree(&f.root.join("node_modules")));
     }
 
     #[test]

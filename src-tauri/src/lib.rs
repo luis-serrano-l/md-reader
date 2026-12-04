@@ -6,13 +6,16 @@
 mod roots;
 mod token;
 
-use notify::event::{AccessKind, AccessMode};
+use notify::event::{AccessKind, AccessMode, ModifyKind};
 use notify::{EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 use percent_encoding::percent_decode_str;
-use roots::{default_config_path, GuardError, Kind, RootInfo, RootStore, Tree, DOC_EXTS, IMAGE_EXTS};
+use roots::{default_config_path, may_change_tree, GuardError, Kind, RootInfo, RootStore, Tree, DOC_EXTS, IMAGE_EXTS};
 use serde::Serialize;
+use std::collections::{HashMap, HashSet};
 use std::fs;
-use std::sync::Mutex;
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 use tauri::http::Response;
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
@@ -24,7 +27,26 @@ struct AppState {
     store: Mutex<RootStore>,
     /// Watches the folder of the note that is open. Replaced when another note is opened.
     watcher: Mutex<Option<Watched>>,
+    /// Watches the folders of each local source whose list of notes was read, by source id.
+    trees: Mutex<HashMap<String, TreeWatch>>,
 }
+
+struct TreeWatch {
+    dirs: Arc<Mutex<WatchedDirs>>,
+    watcher: RecommendedWatcher,
+}
+
+#[derive(Default)]
+struct WatchedDirs {
+    watched: HashSet<PathBuf>,
+    /// Watched folders that were removed or renamed since: their watch is of no use any more,
+    /// also when a folder of the same name is there again.
+    gone: Vec<PathBuf>,
+}
+
+/// The page waits longer than this after a `tree-changed` before it reads the list again, so
+/// the events dropped here (a checkout makes thousands) are never the last word.
+const TREE_EVENT_GAP: Duration = Duration::from_millis(100);
 
 struct Watched {
     root: String,
@@ -42,6 +64,11 @@ fn message(err: GuardError) -> String {
 struct Doc {
     path: String,
     source: String,
+}
+
+#[derive(Clone, Serialize)]
+struct TreeChanged {
+    root: String,
 }
 
 #[derive(Clone, Serialize)]
@@ -68,6 +95,7 @@ fn add_file(state: State<'_, AppState>, path: String) -> CommandResult<RootInfo>
 #[tauri::command]
 fn remove_root(state: State<'_, AppState>, id: String) -> CommandResult<()> {
     state.store.lock().unwrap().remove(&id).map_err(message)?;
+    state.trees.lock().unwrap().remove(&id);
     // Stop watching a note of the folder that was just removed.
     let mut watched = state.watcher.lock().unwrap();
     if watched.as_ref().is_some_and(|w| w.root == id) {
@@ -106,9 +134,75 @@ fn clear_github_token(state: State<'_, AppState>) -> bool {
     false
 }
 
+/// The list of notes of a local source. From then on a `tree-changed` event tells the page
+/// when a note or a folder of it was added, removed or renamed; the page asks for the list
+/// again, which also moves the watch to the folders that are there now.
 #[tauri::command]
-fn tree(state: State<'_, AppState>, root: String) -> CommandResult<Tree> {
-    state.store.lock().unwrap().tree(&root).map_err(message)
+fn tree(app: AppHandle, state: State<'_, AppState>, root: String) -> CommandResult<Tree> {
+    let tree = state.store.lock().unwrap().tree(&root).map_err(message)?;
+    watch_tree(&app, &state, &root, &tree.dirs);
+    Ok(tree)
+}
+
+/// `dirs` comes from the walk of the source (`RootStore::tree`), never from the page. A watch
+/// that cannot be set (the system's limit) is left out: the list is then read again when the
+/// window gets the focus.
+fn watch_tree(app: &AppHandle, state: &AppState, root: &str, dirs: &[PathBuf]) {
+    let mut trees = state.trees.lock().unwrap();
+    if !trees.contains_key(root) {
+        let dirs = Arc::new(Mutex::new(WatchedDirs::default()));
+        let (seen, app, payload) = (dirs.clone(), app.clone(), TreeChanged { root: root.to_string() });
+        let mut last: Option<Instant> = None;
+        let watcher = notify::recommended_watcher(move |result: notify::Result<notify::Event>| {
+            let Ok(event) = result else { return };
+            let renamed = matches!(event.kind, EventKind::Modify(ModifyKind::Name(_)));
+            if !(renamed || matches!(event.kind, EventKind::Create(_) | EventKind::Remove(_))) {
+                return;
+            }
+            let mut changed = false;
+            {
+                let mut seen = seen.lock().unwrap();
+                for path in &event.paths {
+                    // A watched folder is named here when it is removed or renamed.
+                    if seen.watched.remove(path) {
+                        seen.gone.push(path.clone());
+                        changed = true;
+                    } else if may_change_tree(path) {
+                        changed = true;
+                    }
+                }
+            }
+            if changed && last.map_or(true, |at| at.elapsed() >= TREE_EVENT_GAP) {
+                last = Some(Instant::now());
+                let _ = app.emit("tree-changed", payload.clone());
+            }
+        });
+        let Ok(watcher) = watcher else { return };
+        trees.insert(root.to_string(), TreeWatch { dirs, watcher });
+    }
+    let Some(entry) = trees.get_mut(root) else { return };
+    let wanted: HashSet<PathBuf> = dirs.iter().cloned().collect();
+    // The lock is not held while the watcher is called: its thread takes it for each event.
+    let (stop, start): (Vec<PathBuf>, Vec<PathBuf>) = {
+        let mut seen = entry.dirs.lock().unwrap();
+        let mut stop: Vec<PathBuf> = seen.watched.difference(&wanted).cloned().collect();
+        stop.append(&mut seen.gone);
+        let start = wanted.difference(&seen.watched).cloned().collect();
+        (stop, start)
+    };
+    for dir in &stop {
+        let _ = entry.watcher.unwatch(dir);
+    }
+    let mut watched: HashSet<PathBuf> = wanted.difference(&start.iter().cloned().collect()).cloned().collect();
+    for dir in start {
+        if entry.watcher.watch(&dir, RecursiveMode::NonRecursive).is_ok() {
+            watched.insert(dir);
+        }
+    }
+    let mut seen = entry.dirs.lock().unwrap();
+    // A folder removed while the watches were set is in `gone` by now and stays out.
+    watched.retain(|dir| !seen.gone.contains(dir));
+    seen.watched = watched;
 }
 
 #[tauri::command]
@@ -261,6 +355,7 @@ pub fn run() {
         .manage(AppState {
             store: Mutex::new(RootStore::new(default_config_path())),
             watcher: Mutex::new(None),
+            trees: Mutex::new(HashMap::new()),
         })
         .register_uri_scheme_protocol("mdr", |context, request| {
             let state = context.app_handle().state::<AppState>();
