@@ -41,7 +41,11 @@
 
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
-body { background: var(--desk); color: var(--ui-ink); font-family: var(--ui-font); font-size: var(--text); }
+/* The body has the colour of the bar, not of the desk: iPadOS and iOS (26) tint the row of the
+   clock with it, and a darker one showed as a blur over the top of the bar. The desk's colour
+   is on .main. In full screen the top of the window is paper, so the body is too. */
+body { background: var(--ui-bg); color: var(--ui-ink); font-family: var(--ui-font); font-size: var(--text); }
+@media screen { body:has(.app.reading) { background: var(--print-paper, var(--desk)); } }
 [hidden] { display: none !important; }
 
 .app { display: grid; grid-template-columns: var(--sidebar-w) minmax(0, 1fr) var(--outline-w); height: 100vh; height: 100dvh; }
@@ -125,8 +129,8 @@ details[open] > summary::before { transform: rotate(45deg); margin-bottom: 3px; 
 .file .ext { color: var(--ui-muted); font-weight: 400; }
 
 /* Main column */
-.main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-.bar { display: flex; align-items: center; gap: 5px; background: var(--ui-bg); border-bottom: 1px solid var(--ui-line);
+.main { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--desk); }
+.bar { display: flex; align-items: center; gap: 5px; position: sticky; top: 0; background: var(--ui-bg); border-bottom: 1px solid var(--ui-line);
        padding: calc(5px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) 5px calc(8px + env(safe-area-inset-left)); }
 .bar-sep { flex: none; width: 1px; height: 21px; margin: 0 3px; background: var(--ui-line); }
 /* The name of the open note: a button that brings the list of notes, to choose another. */
@@ -386,9 +390,9 @@ details[open] > summary::before { transform: rotate(45deg); margin-bottom: 3px; 
   .copy-btn { display: none !important; }
   html, body { height: auto; background: var(--print-paper, #fbf7ee); print-color-adjust: exact;
                -webkit-print-color-adjust: exact; }
-  .sidebar, .app .bar, .outline, .notice, dialog, .app::before { display: none !important; }
+  .sidebar, .app .bar, .outline, .notice, dialog { display: none !important; }
   .app, .main { display: block; height: auto; }
-  .app .main { padding: 0; }
+  .app .main { padding: 0; background: none; }
   .app .desk { overflow: visible !important; padding: 0; }
   .app .desk .sheet { box-shadow: none; outline: 0; zoom: 1 !important; width: auto; max-width: none; padding: 0 !important;
                  print-color-adjust: exact; -webkit-print-color-adjust: exact; }
