@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>md-reader</title>
-  <!-- Added to the Home Screen of an iPhone or iPad: its own window, drawn up to the top edge. -->
+  <!-- Added to the Home Screen of an iPhone or iPad: its own window, below the row of the clock. -->
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="md-reader">
   <meta name="theme-color" id="mdr-theme-color" content="#f3efe6">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -29,6 +29,8 @@
       <header class="bar" id="mdr-bar">
         <button type="button" class="icon-btn" id="mdr-toggle-sidebar" data-icon="panel-left" title="Show or hide the list of notes" aria-label="List of notes" aria-pressed="true"></button>
         <button type="button" class="crumb" id="mdr-crumb"></button>
+        <button type="button" class="icon-btn" id="mdr-recent" data-icon="history" popovertarget="mdr-recent-list" title="Recent notes" aria-label="Recent notes" aria-expanded="false" disabled></button>
+        <nav class="recent" id="mdr-recent-list" popover aria-label="Recent notes"></nav>
         <span class="bar-gap" aria-hidden="true"></span>
         <span class="page-info" id="mdr-page-info" hidden></span>
         <search class="find" id="mdr-find-box">

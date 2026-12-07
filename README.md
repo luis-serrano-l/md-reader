@@ -36,8 +36,9 @@ source (two arrows in a circle) fetches new versions.
 
 A tap on the middle of a note gives it the whole screen; in pages view the pages then turn
 sideways, like a book (see [Reading full screen](#reading-full-screen)). Opened from the Home
-Screen icon, the page reaches the top edge of the screen. The row with the clock stays on an
-iPhone: a web page cannot hide it, only an app from the App Store can.
+Screen icon, the app has its own window, below the row with the clock: a web page cannot hide
+that row, only an app from the App Store can. An icon added before this was so keeps the old
+window, drawn under the clock: remove it from the Home Screen and add it again.
 
 ## Run as a desktop app
 
@@ -115,6 +116,7 @@ same way, through its API; nothing is cloned and `git` is not needed.
 | Control | What it does |
 |---|---|
 | Panel, left edge of the bar | Show or hide the list of notes |
+| Clock, after the note's name | Recent notes: the notes opened before this one, the latest first, to go back to one. Kept on this device |
 | Magnifying glass, or `Ctrl+F` | Find in note: a field for the text to look for. Every match is highlighted; `Enter` goes to the next, `Shift+Enter` to the previous, `Esc` closes. In a browser, `Ctrl+F` once more from the field gives the browser's own search |
 | − 100% + | Zoom the note, in full screen too (`Ctrl` with `+`, `-` or `0` in the desktop app) |
 | Printer | Print the note, or save it as a PDF from the print dialog |

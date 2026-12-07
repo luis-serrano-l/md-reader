@@ -36,7 +36,7 @@ export const PRESETS = {
       '--ui-bg': '#181714', '--ui-bg-2': '#24221e', '--ui-line': '#33312a', '--ui-ink': '#e4dfd3',
       '--ui-muted': '#a39e91', '--ui-accent': '#4f8fd6', '--ui-accent-ink': '#0d0f12', '--ui-accent-hover': '#63a0e4',
       '--ui-active': '#1d2c3f', '--ui-head': '#a9cdf8', '--ui-field': '#22201c', '--desk': '#100f0d',
-      '--ui-btn': '#2b2925', '--ui-btn-hover': '#37342e', '--ui-status': '#100f0d',
+      '--ui-btn': '#2b2925', '--ui-btn-hover': '#37342e',
       '--ui-shadow': '#00000073', '--ui-scrim': '#000000a6', '--danger': '#f2a9a0',
     },
   },

@@ -15,7 +15,6 @@
   --ui-active: #e3ebf5;
   --ui-btn: #e4ddcd;          /* fill of a plain button, and of the tracks controls sit in */
   --ui-btn-hover: #d8cfbb;
-  --ui-status: #14365d;       /* behind the clock of an iPhone or iPad (Home Screen app) */
   --ui-shadow: #3c321e2b;
   --ui-scrim: #28231973;      /* over the note, behind a dialog or a panel that lies over it */
   --desk: #ddd8cc;
@@ -54,10 +53,6 @@ body { background: var(--desk); color: var(--ui-ink); font-family: var(--ui-font
 .sidebar { grid-column: 1; }
 .main { grid-column: 2; }
 .outline { grid-column: 3; }
-/* The row of the clock, where the page is drawn under it: a strip of its own, so the clock
-   (always white there) can be read in every look. No height anywhere else. */
-.app::before { content: ""; position: fixed; z-index: 7; inset: 0 0 auto 0; height: env(safe-area-inset-top);
-               background: var(--ui-status); }
 
 /* Buttons: a tinted fill and no border; the filled accent is kept for the one main action. */
 .btn { font: inherit; font-weight: 500; padding: 8px 13px; border: 0; border-radius: var(--radius); background: var(--ui-btn);
@@ -142,6 +137,25 @@ details[open] > summary::before { transform: rotate(45deg); margin-bottom: 3px; 
 .crumb:empty { display: none; }
 .bar-gap { flex: 1; }
 .crumb b { color: var(--ui-ink); font-weight: 600; }
+/* Recent notes: a list under its button in the bar, the latest first. Placed by the button
+   where the browser can (anchor positioning); app.js places it where it cannot. */
+#mdr-recent { flex: none; anchor-name: --mdr-recent; }
+#mdr-recent[aria-expanded="true"] { background: var(--ui-active); color: var(--ui-head); }
+.recent { position: fixed; inset: auto; margin: 0; padding: 5px; width: min(377px, calc(100vw - 16px));
+          max-height: min(61.8vh, 480px); max-height: min(61.8dvh, 480px); overflow-y: auto;
+          border: 1px solid var(--ui-line); border-radius: 13px; background: var(--ui-bg); color: var(--ui-ink);
+          box-shadow: 0 13px 34px var(--ui-shadow), 0 2px 8px var(--ui-shadow); }
+.recent:popover-open { display: flex; flex-direction: column; gap: 3px; }
+@supports (position-area: bottom) {
+  .recent { position-anchor: --mdr-recent; position-area: bottom span-right; margin-top: 5px;
+            position-try-fallbacks: flip-inline; }
+}
+.recent button { display: block; flex: none; width: 100%; text-align: left; font: inherit; padding: 5px 8px; cursor: pointer;
+                 border: 0; border-radius: var(--radius); background: none; color: var(--ui-ink); }
+.recent button:hover { background: var(--ui-btn); }
+.recent b, .recent span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recent b { color: var(--ui-head); font-weight: 600; }
+.recent span { color: var(--ui-muted); font-size: var(--text-s); }
 .page-info { margin: 0 5px; color: var(--ui-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* Find in note: the field and its buttons, shown by the search icon or Ctrl+F (.finding). */
 .find { display: none; flex: 0 1 auto; align-items: center; gap: 3px; min-width: 0; }
@@ -277,6 +291,8 @@ details[open] > summary::before { transform: rotate(45deg); margin-bottom: 3px; 
 }
 @media (max-width: 480px) {
   .zoom-value, .bar-sep { display: none; }
+  /* The page number gives its place to the note's name; full screen has the room for both. */
+  .app:not(.reading) .page-info { display: none; }
 }
 /* The narrowest phones: the buttons of the bar keep their height and give some width to the note's name. */
 @media (max-width: 377px) {
@@ -289,6 +305,7 @@ details[open] > summary::before { transform: rotate(45deg); margin-bottom: 3px; 
 @media (pointer: coarse) {
   .icon-btn, .zoom-value { width: var(--tap); height: var(--tap); }
   .zoom-value { width: auto; }
+  .recent button { min-height: var(--tap); }
   .find input { height: var(--tap); font-size: 16px; } /* 16px: an iPhone does not zoom into the field */
   .file, .root summary, .dir summary { padding-top: 8px; padding-bottom: 8px; }
   /* Room for the buttons of the source; --actions is how many it has (set in app.js). */
@@ -317,7 +334,6 @@ details[open] > summary::before { transform: rotate(45deg); margin-bottom: 3px; 
    the middle of the note shows the top bar over it (.chrome), and again hides it. */
 /* Every combination of put-away panels is named, so this wins over each of their rules. */
 .app.reading, .app.reading.no-sidebar, .app.reading.no-outline, .app.reading.no-sidebar.no-outline { grid-template-columns: minmax(0, 1fr); }
-.app.reading::before { display: none; }
 .app.reading .sidebar, .app.reading .outline, .app.reading .bar { display: none; }
 /* Beside a notch (a phone on its side) the window is filled with paper, not with the desk. */
 .app.reading .main { grid-column: 1; grid-row: 1; background: var(--print-paper, var(--desk));

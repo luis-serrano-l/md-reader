@@ -107,6 +107,11 @@ file busy".
   registered and are emptied and filled (`clear()`, `add()`): WebKitGTK does not paint again
   when one is removed from `CSS.highlights`. A layout makes new text nodes:
   `layout()` searches again, and code that rebuilds the sheet outside it must too.
+- `public/recent.js`: recent notes. `visit`, `without` and `clean`, pure, tested in
+  `test/recent.test.js`. `app.js` ("Recent notes") keeps the list in `localStorage`
+  (`mdr:recent`, this device only, in both versions) and shows it in a native popover under
+  its button in the bar, without the open note; the notes of a removed source leave it (a
+  note that fails to open stays: the network may only be down). Placed with CSS anchor positioning, by `app.js` where there is none.
 - `public/icons.js`: the icons of the shell, as SVG path data. `icon(name)` builds the element
   with DOM calls (no inline style); a button in `index.html` names its icon with `data-icon`.
 - `public/settings.js`: fonts, colours and the page (margins, space between lines, lines spread

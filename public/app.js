@@ -6,6 +6,7 @@ import { paginate, currentPage } from './pages.js';
 import { icon, setIcon, fillIcons } from './icons.js';
 import { isRef } from './github-url.js';
 import { findMatches } from './find.js';
+import { clean, visit, without } from './recent.js';
 import { PRESETS, FONTS, SIZE, MARGINS, LEADING, COLORS, DEFAULTS, normalize, variables, shownColor, shownLeading } from './settings.js';
 
 const render = createRenderer({
@@ -63,12 +64,69 @@ function el(tag, props = {}, children = []) {
   return node;
 }
 
+// ---------- Recent notes ----------
+// The notes visited on this device, the latest first, behind a button in the top bar.
+const recentBtn = $('mdr-recent');
+const recentList = $('mdr-recent-list');
+state.recent = clean(store.get('recent', []));
+
+function setRecent(list) {
+  state.recent = list;
+  store.set('recent', list);
+  renderRecent();
+}
+
+// The open note is left out, so the first line is the note before it; so is a note whose
+// source is no longer in the list.
+function renderRecent() {
+  const shown = state.recent.filter(
+    (n) => !(n.root === state.current?.root && n.path === state.current?.path) && state.roots.some((r) => r.id === n.root),
+  );
+  recentBtn.disabled = !shown.length;
+  if (!shown.length && recentList.matches(':popover-open')) recentList.hidePopover();
+  recentList.replaceChildren(
+    ...shown.map((n) => {
+      const source = state.roots.find((r) => r.id === n.root);
+      const parts = n.path.split('/');
+      const name = parts.pop();
+      // A single file is its own source: its name is not repeated.
+      const where = source.kind === 'file' ? sourceLine(source) : [source.name, ...parts].join(' / ');
+      const button = el('button', { type: 'button' }, [
+        el('b', { textContent: name.replace(/\.md$/i, '') }),
+        el('span', { textContent: where }),
+      ]);
+      button.dataset.root = n.root;
+      button.dataset.path = n.path;
+      return button;
+    }),
+  );
+}
+
+recentList.addEventListener('click', (event) => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  recentList.hidePopover();
+  openDoc(button.dataset.root, button.dataset.path, { push: true });
+  if (isNarrow()) showPanel('sidebar', false);
+  app.classList.remove('list');
+});
+recentList.addEventListener('toggle', (event) => {
+  const open = event.newState === 'open';
+  recentBtn.setAttribute('aria-expanded', String(open));
+  if (!open || CSS.supports('position-area', 'bottom')) return;
+  // No anchor positioning (an older WebKit): under the button, kept inside the window.
+  const at = recentBtn.getBoundingClientRect();
+  recentList.style.top = `${at.bottom + 5}px`;
+  recentList.style.left = `${Math.max(8, Math.min(at.left, window.innerWidth - recentList.offsetWidth - 8))}px`;
+});
+
 const shortPath = (p) => p.replace(/^\/home\/[^/]+/, '~');
 
 // ---------- List of sources (folders and single files) ----------
 
 async function loadRoots() {
   state.roots = await backend.listRoots();
+  renderRecent();
   const closed = new Set(store.get('closed', []));
   rootsEl.replaceChildren();
   if (!state.roots.length) {
@@ -223,6 +281,7 @@ async function removeRoot(root) {
     closeDoc();
     history.replaceState(null, '', location.pathname);
   }
+  setRecent(without(state.recent, root.id));
   await loadRoots();
   if (!state.current) showWelcome();
 }
@@ -283,6 +342,7 @@ function closeDoc() {
   crumb.replaceChildren();
   document.title = 'md-reader';
   markActive();
+  renderRecent();
 }
 
 const scrollKey = (root, path) => `scroll:${root}:${path}`;
@@ -323,6 +383,8 @@ async function openDoc(root, path, { push = false, hash = '', keepScroll = false
   crumb.title = !rootInfo ? doc.path : rootInfo.kind === 'file' ? rootInfo.path : `${rootInfo.path}/${doc.path}`;
   markActive();
   store.set('last', state.current);
+  if (!keepScroll) setRecent(visit(state.recent, state.current)); // a live reload is not a visit
+  else renderRecent();
 
   const url = docUrl(root, doc.path) + hash;
   if (push) history.pushState(null, '', url);
@@ -723,7 +785,7 @@ $('mdr-toggle-outline').addEventListener('click', () => showPanel('outline', !pa
 // A panel that lies over the note: a tap on the note puts it away. That tap does nothing
 // else: it must not also follow a link or press a button under it.
 document.querySelector('.main').addEventListener('click', (event) => {
-  if (event.target.closest('#mdr-toggle-sidebar, #mdr-toggle-outline, #mdr-crumb')) return;
+  if (event.target.closest('#mdr-toggle-sidebar, #mdr-toggle-outline, #mdr-crumb, #mdr-recent, #mdr-recent-list')) return;
   const open = isFull() ? [] : ['sidebar', 'outline'].filter((name) => overlays(name) && panelShown(name));
   if (!open.length && !app.classList.contains('list')) return;
   event.preventDefault();
@@ -1456,6 +1518,7 @@ async function addGithub() {
       await backend.removeRoot(root.id);
       have.delete(sub);
       removed += 1;
+      setRecent(without(state.recent, root.id));
       if (state.current?.root === root.id) {
         closeDoc();
         history.replaceState(null, '', location.pathname);
