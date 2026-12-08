@@ -96,7 +96,7 @@
 .sheet pre code { background: none; color: var(--pre-ink); padding: 0; font-size: inherit; border-radius: 0; }
 
 .sheet .table-wrap { margin: 8pt 0 14pt; overflow-x: auto; }
-.sheet table { border-collapse: collapse; font-size: 10pt; line-height: 1.4; width: 100%; }
+.sheet table { border-collapse: collapse; font-size: 0.96em; line-height: 1.4; width: 100%; }
 .sheet th, .sheet td { border: 1px solid var(--rule); padding: 4pt 7pt; vertical-align: top; text-align: left; }
 .sheet th { background: var(--th-bg); color: var(--th-ink); font-family: var(--font-head); font-weight: bold; }
 .sheet tbody tr:nth-child(even) td { background: var(--zebra); }
