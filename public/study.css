@@ -106,15 +106,15 @@
 .sheet tbody.odd-start tr:nth-child(even) td { background: none; }
 .sheet tbody.odd-start tr:nth-child(odd) td { background: var(--zebra); }
 /* Good and bad (render.js, "mdr_polarity"): green or red text, and in the cells that say why
-   ("mark") a circled plus or minus that hangs before the text, as in the lesson videos. The icon
+   ("mark") a circled plus or minus at the start of the first line, as in the lesson videos: the
+   lines after it use the whole width of the cell. The icon
    is a mask filled with the text colour, so it follows the look. */
 .sheet .good { color: var(--good); }
 .sheet .bad { color: var(--bad); }
 .sheet .good strong, .sheet .bad strong { color: inherit; }
 .sheet td:first-child:is(.good, .bad):not(.mark) { font-weight: bold; }   /* the label of a Good or Bad row */
-.sheet td.mark { padding-left: calc(7pt + 1.5em); }
-.sheet td.mark::before { content: ""; display: inline-block; width: 1.15em; height: 1.15em; margin: 0 0.35em 0 -1.5em;
-       vertical-align: -0.22em; background: currentColor; pointer-events: none; forced-color-adjust: none;
+.sheet td.mark::before { content: ""; display: inline-block; width: 1.1em; height: 1.1em; margin-right: 0.3em;
+       vertical-align: -0.2em; background: currentColor; pointer-events: none; forced-color-adjust: none;
        -webkit-mask: var(--mark) center / contain no-repeat; mask: var(--mark) center / contain no-repeat; }
 .sheet td.good.mark { --mark: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 7.5v9M7.5 12h9' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'/></svg>"); }
 .sheet td.bad.mark { --mark: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M7.5 12h9' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'/></svg>"); }
