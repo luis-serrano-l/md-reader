@@ -65,6 +65,13 @@ test('a look that colours the shell also colours its buttons, shadows and the st
   }
 });
 
+test('a dark look sets the green and the red of good and bad cells, made for a light paper', () => {
+  for (const [name, look] of Object.entries(PRESETS)) {
+    if (look.scheme !== 'dark') continue;
+    for (const key of ['--good', '--bad']) assert.ok(look.sheet[key], `${name} lacks ${key}`);
+  }
+});
+
 test('every value of a look is a colour, a number or a length', () => {
   const value = /^(#[0-9a-f]{6}([0-9a-f]{2})?|-?\d+(\.\d+)?(em|px|pt)?)$/;
   for (const [name, look] of Object.entries(PRESETS)) {

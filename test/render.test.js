@@ -32,6 +32,57 @@ test('GFM tables, with alignment as a class and no inline style', () => {
   assert.doesNotMatch(html, /style=/);
 });
 
+test('a Good and a Bad column: the header gets the colour, the cells the icon too', () => {
+  const { html } = render('| Design | Good | Bad |\n|---|---|--:|\n| **Global** | Simple | Heavy; slow |\n| Local | Light | |\n');
+  assert.match(html, /<th>Design<\/th>\n<th class="good">Good<\/th>\n<th class="bad align-right">Bad<\/th>/);
+  assert.match(html, /<td><strong>Global<\/strong><\/td>\n<td class="good mark">Simple<\/td>\n<td class="bad mark align-right">Heavy; slow<\/td>/);
+  assert.match(html, /<td class="good mark">Light<\/td>\n<td class="align-right"><\/td>/, 'an empty cell has no icon');
+  assert.doesNotMatch(html, /style=/);
+});
+
+test('a Good and a Bad row colour their cells; the other rows stay as they are', () => {
+  const { html } = render('| | **A** | B |\n|---|---|---|\n| Meaning | x | y |\n| Good for | a1 | b1 |\n| bad | a2 | b2 |\n| Cost | a3 | b3 |\n');
+  assert.match(html, /<td>Meaning<\/td>\n<td>x<\/td>\n<td>y<\/td>/);
+  assert.match(html, /<td class="good">Good for<\/td>\n<td class="good mark">a1<\/td>\n<td class="good mark">b1<\/td>/);
+  assert.match(html, /<td class="bad">bad<\/td>\n<td class="bad mark">a2<\/td>\n<td class="bad mark">b2<\/td>/);
+  assert.match(html, /<td>Cost<\/td>\n<td>a3<\/td>\n<td>b3<\/td>/);
+});
+
+test('the first column is the subject: Problem there is not a side, Benefit is', () => {
+  const plain = render('| Problem | Meaning | Fix |\n|---|---|---|\n| Starvation | waits | aging |\n').html;
+  assert.doesNotMatch(plain, /<t[hd] class=/);
+  const oneSided = render('| Option | How | Problem |\n|---|---|---|\n| One | so | slow |\n').html;
+  assert.match(oneSided, /<th class="bad">Problem<\/th>/);
+  assert.match(oneSided, /<td>One<\/td>\n<td>so<\/td>\n<td class="bad mark">slow<\/td>/);
+  const benefit = render('| Benefit | In plain words |\n|---|---|\n| Migration | move a VM |\n').html;
+  assert.match(benefit, /<th class="good">Benefit<\/th>/);
+  assert.match(benefit, /<td class="good mark">Migration<\/td>\n<td>move a VM<\/td>/);
+});
+
+test('a cell that is one verdict word gets the colour and no icon', () => {
+  const { html } = render('| Metric | Verdict | Why |\n|---|---|---|\n| Latency | **Best** | one atomic |\n| Delay | poor | Bad luck |\n| Bad | **Same** (okay) | Good enough |\n');
+  assert.match(html, /<td>Latency<\/td>\n<td class="good"><strong>Best<\/strong><\/td>\n<td>one atomic<\/td>/);
+  assert.match(html, /<td class="bad">poor<\/td>\n<td>Bad luck<\/td>/, 'the word must be the whole cell');
+  assert.match(html, /<td class="bad">Bad<\/td>\n<td class="bad mark"><strong>Same<\/strong> \(okay\)<\/td>/, 'a row label wins');
+});
+
+test('two sides next to each other: the first column is a side too', () => {
+  const { html } = render('| Good | Bad |\n|---|---|\n| Simple | Slow |\n');
+  assert.match(html, /<th class="good">Good<\/th>\n<th class="bad">Bad<\/th>/);
+  assert.match(html, /<td class="good mark">Simple<\/td>\n<td class="bad mark">Slow<\/td>/);
+});
+
+test('a colon after the word and a value written as code', () => {
+  const { html } = render('| | A |\n|---|---|\n| Good  for: | x |\n| status | `bad` |\n');
+  assert.match(html, /<td class="good">Good {2}for:<\/td>\n<td class="good mark">x<\/td>/);
+  assert.match(html, /<td><code>bad<\/code><\/td>/);
+});
+
+test('each table is judged on its own', () => {
+  const { html } = render('| A | Good |\n|---|---|\n| 1 | 2 |\n\ntext\n\n| A | B |\n|---|---|\n| 1 | 2 |\n');
+  assert.equal(html.match(/class="good mark"/g).length, 1);
+});
+
 test('relative images go through /asset; svg becomes a diagram kept with its lead-in', () => {
   const { html } = render('Lead in.\n\n![alt](diagrams/x.svg)\n\nAfter.\n');
   assert.match(html, /src="\/asset\?root=r1&amp;path=notes%2Fdiagrams%2Fx\.svg"/);

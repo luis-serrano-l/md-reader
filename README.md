@@ -200,6 +200,15 @@ with its lead-in paragraph is not cut in two when it fits on a page.
 serif body text, blue sans-serif headings, striped tables, full-width diagrams. Every font and
 colour is a CSS variable at the top of that file.
 
+A table that compares good and bad is coloured by its words, with nothing to add to the note.
+A column headed `Good`, `Best`, `Strength` or `Benefit` is green and its cells start with a
+circled plus; one headed `Bad`, `Worst`, `Weakness`, `Problem` or `Catch` is red with a circled
+minus. The same goes for a row whose first cell is `Good`, `Good for`, `Good when`, `Best for`,
+`Bad` or `Weak point`. A cell that holds one verdict word alone (`Best`, `Good`, `Better`,
+`Bad`, `Worse`, `Worst`, `Poor`) takes the colour without the icon. The first column is the
+subject of the table, so `Problem | Meaning | Fix` stays plain and a verdict word there is not
+coloured; it is a side only for `Benefit`, or in a table of the two sides alone (`Good | Bad`).
+
 The note is shown as one continuous sheet, or, in pages view, cut into Letter pages like the
 PDF, with a page number on each and "page 3 of 32" in the top bar. A page is never cut through
 a table row or a diagram with its lead-in paragraph, a heading is never left alone at the bottom

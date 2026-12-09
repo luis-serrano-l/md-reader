@@ -57,6 +57,20 @@ function resolveRel(docRel, pathname) {
   return parts.join('/') || null;
 }
 
+// Good and bad in a table: the words that give a column, a row or a single cell its side.
+// Compared with the whole text of the cell, case ignored. "Cost", "Price" and "Trade-off" are
+// left out on purpose: they are neutral as often as not.
+const sides = (good, bad) => new Map([...good.map((w) => [w, 'good']), ...bad.map((w) => [w, 'bad'])]);
+const COLUMN_WORDS = sides(
+  ['good', 'best', 'strength', 'benefit', 'benefits'],
+  ['bad', 'worst', 'weakness', 'problem', 'problems', 'catch'],
+);
+// The first column is the subject of the table ("Problem | Meaning | Fix"): only these count
+// there, unless the table is the two sides next to each other ("Good | Bad").
+const SUBJECT_WORDS = sides(['benefit', 'benefits'], []);
+const ROW_WORDS = sides(['good', 'good for', 'good when', 'best for'], ['bad', 'weak point']);
+const VERDICT_WORDS = sides(['best', 'good', 'better'], ['bad', 'worse', 'worst', 'poor']);
+
 function addClass(token, name) {
   const current = token.attrGet('class');
   token.attrSet('class', current ? `${current} ${name}` : name);
@@ -222,6 +236,48 @@ export function createRenderer({ MarkdownIt, hljs, taskLists }) {
       tokens.splice(i + 3, 0, close);
       tokens.splice(start, 0, open);
     }
+  });
+
+  // Good and bad in tables (study.css paints them green with a circled plus, red with a circled
+  // minus). A column whose header is a word of COLUMN_WORDS, or a row whose first cell is one of
+  // ROW_WORDS, gives its cells "good" or "bad" plus "mark", the class that draws the icon; the
+  // header or label cell gets the colour alone. Any other cell that is one verdict word
+  // ("**Best**", "Bad") gets the colour alone too. A row wins over a column.
+  md.core.ruler.push('mdr_polarity', (state) => {
+    // The whole text of a cell as a word of the lists: one space between words, no colon at the end.
+    const word = (inline) => plainText(inline).toLowerCase().replace(/\s+/g, ' ').replace(/\s*[:.!]+$/, '');
+    let head = [];
+    let columns = [];
+    let col = 0;
+    let row;
+    state.tokens.forEach((token, i) => {
+      if (token.type === 'table_open') {
+        head = [];
+        columns = [];
+      } else if (token.type === 'tr_open') {
+        col = 0;
+        row = undefined;
+      } else if (token.type === 'th_open') head.push([token, word(state.tokens[i + 1])]);
+      else if (token.type === 'thead_close') {
+        columns = head.map(([, text]) => COLUMN_WORDS.get(text));
+        // The first column is a side only for a subject word, or next to its opposite ("Good | Bad").
+        const paired = columns[0] && columns.some((side) => side && side !== columns[0]);
+        if (!paired) columns[0] = SUBJECT_WORDS.get(head[0]?.[1]);
+        head.forEach(([th], n) => columns[n] && addClass(th, columns[n]));
+      } else if (token.type === 'td_open') {
+        const inline = state.tokens[i + 1];
+        const text = word(inline);
+        const first = col === 0;
+        if (first && ROW_WORDS.has(text)) {
+          row = ROW_WORDS.get(text);
+          addClass(token, row);
+        } else if (text && (row || columns[col])) addClass(token, `${row || columns[col]} mark`);
+        else if (!first && VERDICT_WORDS.has(text) && !inline.children.some((t) => t.type === 'code_inline')) {
+          addClass(token, VERDICT_WORDS.get(text)); // a value written as code is not a verdict
+        }
+        col += 1;
+      }
+    });
   });
 
   // Column alignment as a class instead of an inline style, so the page can forbid inline styles.
