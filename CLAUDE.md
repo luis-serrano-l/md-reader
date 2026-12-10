@@ -172,7 +172,7 @@ file busy".
   `public/` must be added to `FILES` in `sw.js`. All URLs in the page are relative, so the site works below a sub-path.
 - `.github/workflows/pages.yml`: publishes `public/` to GitHub Pages on a push to `main`.
   The repository is public: never commit a token, a personal address or a private path.
-- `public/github-url.js`: `parseGithubUrl`, `submoduleRepo` and `parseGitmodules`, pure, used
+- `public/github-url.js`: `parseGithubUrl`, `sourceAddress`, `submoduleRepo` and `parseGitmodules`, pure, used
   by `web-backend.js`; lists of good and bad addresses in `test/github.test.js`.
 - `src-tauri/src/lib.rs`: the desktop back end, for what is on this computer. Commands
   `list_roots`, `add_root`, `add_file`, `remove_root`, `tree`, `read_doc`, `watch_doc`,
@@ -219,6 +219,13 @@ file busy".
   calls `window.print()` in the click itself, with no `await` before it (Safari on an iPad
   drops a print that does not follow the tap at once); the waiting for images is done by
   `preparePrint()` when the dialog opens, and `beforeprint` rebuilds a paged note as one sheet.
+  The home-screen app on an iPhone or iPad (`homeApp`: `navigator.standalone`) cannot print:
+  iOS ignores `print()` there, with no event and no error. The button then reads "Print in
+  Safari" and opens `#mdr-print-safari`, which offers the note's address (`noteAddress()`) as
+  an `x-safari-https:` link and to copy. Safari has its own storage, so the address carries
+  the source's address on GitHub (`src`, from `sourceAddress` in `github-url.js`; never the
+  token): `start()` puts it into the "Add from GitHub" dialog, the user adds it, and
+  `addGithub()` then opens the note that was asked for (`pending`). The link itself adds nothing.
   The page number (`#mdr-page-info`) lies at the bottom of `.main` and shows when the bar does.
 - Copy buttons of code blocks (`addCopyButtons()` in `app.js`) are added to the note's DOM, never
   to the rendered HTML, and before `paginate()`: the button floats, so it changes where the

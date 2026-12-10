@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isFolderPath, parseGithubUrl, parseGitmodules, submoduleRepo } from '../public/github-url.js';
+import { isFolderPath, parseGithubUrl, parseGitmodules, sourceAddress, submoduleRepo } from '../public/github-url.js';
 
 const status = (code) => (err) => err.status === code;
 
@@ -137,4 +137,33 @@ test('.gitmodules: path and address of every submodule', () => {
   assert.equal(parseGitmodules('').size, 0);
   assert.equal(parseGitmodules(null).size, 0);
   assert.equal(parseGitmodules('path = a\nurl = ../b').size, 0);
+});
+
+test('the address of a source reads back as the same source', () => {
+  for (const source of [
+    { repo: 'octo/notes', ref: 'main', sub: '', kind: 'folder' },
+    { repo: 'octo/notes', ref: 'v1.2', sub: 'docs/week 1', kind: 'folder' },
+    { repo: 'octo/notes', ref: 'main', sub: 'docs/a b.md', kind: 'file' },
+  ]) {
+    const address = sourceAddress(source);
+    assert.match(address, /^https:\/\/github\.com\/octo\/notes\/(tree|blob)\//, address);
+    assert.ok(!address.includes(' '), address);
+    const { owner, repo, ...rest } = parseGithubUrl(address);
+    assert.deepEqual({ repo: `${owner}/${repo}`, ...rest }, source, address);
+  }
+});
+
+test('a source that no address can name has none', () => {
+  for (const source of [
+    { repo: 'octo/notes', ref: 'release/1.0', sub: '', kind: 'folder' }, // not told apart from a folder
+    { repo: 'octo/notes', ref: '', sub: '', kind: 'folder' },
+    { repo: 'octo/notes/more', ref: 'main', sub: '', kind: 'folder' },
+    { repo: 'octo/notes', ref: 'main', sub: '../up', kind: 'folder' },
+    { repo: 'octo/notes', ref: 'main', sub: 'docs', kind: 'file' },
+    { repo: 'octo/notes', ref: 'main', sub: '', kind: 'file' },
+    {},
+  ]) {
+    assert.equal(sourceAddress(source), '', JSON.stringify(source));
+  }
+  assert.equal(sourceAddress(), '');
 });

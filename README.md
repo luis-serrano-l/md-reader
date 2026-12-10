@@ -121,7 +121,7 @@ same way, through its API; nothing is cloned and `git` is not needed.
 | Magnifying glass, or `Ctrl+F` | Find in note: a field for the text to look for. Every match is highlighted; `Enter` goes to the next, `Shift+Enter` to the previous, `Esc` closes. In a browser, `Ctrl+F` once more from the field gives the browser's own search |
 | Sliders | View (continuous or pages), zoom, fonts and colours, and printing. In pages view `Page Up` / `Page Down` move one page, and "page 3 of 12" is shown at the bottom of the note |
 | − 100% + in that panel | Zoom the note, in full screen too (`Ctrl` with `+`, `-` or `0` in the desktop app, panel open or not) |
-| Print in that panel | Print the note, or save it as a PDF from the print dialog. The button waits for the note's images |
+| Print in that panel | Print the note, or save it as a PDF from the print dialog. The button waits for the note's images. The Home Screen app on an iPhone or iPad cannot print (iOS does not allow it): there the button is "Print in Safari" and opens the same note in Safari, which prints. Safari keeps its own list of sources, so the first time it asks you to add the note's source (and the token, for a private repository) |
 | Four corners, or `F` | Full screen on or off (`Esc` also leaves; `F11` too in the desktop app). Not on a touch screen, where an open note is always in full screen |
 | Two sheets, top right of a code block | Copy the code (not printed) |
 | Panel, right edge of the bar | Show or hide the right panel, which lists the sections of the note or its highlights (two tabs). Below 1387px of width it lies over the note |

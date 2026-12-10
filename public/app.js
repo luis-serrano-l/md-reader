@@ -4,7 +4,7 @@ import { backend } from './backend.js';
 import { createRenderer } from './render.js';
 import { paginate, currentPage } from './pages.js';
 import { icon, setIcon, fillIcons } from './icons.js';
-import { isRef } from './github-url.js';
+import { isRef, sourceAddress } from './github-url.js';
 import { findMatches } from './find.js';
 import { clean, visit, without } from './recent.js';
 import { samePlace, push as pushJump, pop as popJump, withoutRoot } from './jumps.js';
@@ -1082,11 +1082,23 @@ async function loadSettings() {
 // follow the tap at once. So the waiting is done when the panel opens: images load lazily,
 // the ones not scrolled to yet are fetched then, and the button is disabled until they are
 // there. The printer cuts its own pages: "beforeprint" puts a note in pages view on one sheet.
+//
+// The home-screen app on an iPhone or iPad (`homeApp`) cannot print: iOS ignores print()
+// there, with no event and no error. The button then offers the note's address for Safari,
+// which prints. Safari keeps its own list of sources, so the address carries the source's
+// (`src`, never the token): see "Start".
+const homeApp = navigator.standalone === true;
 let printReady = 0;
 function preparePrint() {
   const button = $('mdr-print');
   const turn = ++printReady;
   button.disabled = true;
+  if (homeApp) {
+    button.textContent = 'Print in Safari';
+    button.title = 'The home-screen app cannot print: open the note in Safari';
+    button.disabled = !state.current;
+    return;
+  }
   if (!state.current || typeof window.print !== 'function') return;
   whenImagesLoaded(sheet, 5000).then(() => {
     if (turn === printReady) button.disabled = false;
@@ -1095,8 +1107,34 @@ function preparePrint() {
 function printDoc() {
   if (!state.current) return;
   $('mdr-settings').close();
-  window.print();
+  if (homeApp) printInSafari();
+  else window.print();
 }
+// The address of the open note for another browser, with the address of its source on GitHub.
+function noteAddress() {
+  const { root, path } = state.current;
+  const url = new URL(docUrl(root, path), location.href);
+  const info = state.roots.find((r) => r.id === root);
+  const src = info?.github ? sourceAddress({ ...info.github, kind: info.kind }) : '';
+  if (src) url.searchParams.set('src', src);
+  return url.href;
+}
+function printInSafari() {
+  const address = noteAddress();
+  // "x-safari-https://…" opens Safari itself; a plain link would stay in the home-screen app.
+  $('mdr-print-safari-link').href = `x-safari-${address}`;
+  $('mdr-print-safari-state').textContent = '';
+  $('mdr-print-safari').showModal();
+}
+$('mdr-print-safari-copy').addEventListener('click', async () => {
+  const said = $('mdr-print-safari-state');
+  try {
+    await copyText(noteAddress());
+    said.textContent = 'Copied. Paste it into Safari.';
+  } catch {
+    said.textContent = 'The address could not be copied.';
+  }
+});
 $('mdr-print').addEventListener('click', printDoc);
 window.addEventListener('beforeprint', () => {
   clearFindMarks();
@@ -1901,6 +1939,9 @@ async function showTokenState() {
 // each of its folders that is a source to that source ('' is the whole repository), and
 // ticking or unticking adds or removes sources.
 const picking = { url: '', picked: new Set(), busy: false, have: null };
+// The note that a link asked for while its source was not in the list ("Start"): opened once
+// the user has added that source.
+let pending = null;
 
 function showGithubStep(folders) {
   $('mdr-github-step-address').hidden = folders;
@@ -1917,8 +1958,10 @@ function setGithubBusy(busy) {
   if (!busy) $('mdr-github-busy').textContent = '';
 }
 
-async function openGithub() {
+// `address`: one to start with (a note opened from a link, see "Start"). The user still adds it.
+async function openGithub(address = '') {
   picking.have = null;
+  if (address) $('mdr-github-url').value = address;
   $('mdr-github-title').textContent = 'Add from GitHub';
   showGithubStep(false);
   setGithubBusy(false);
@@ -2130,7 +2173,11 @@ async function addGithub() {
   }
   if (!added.length && !removed) return;
   await loadRoots();
-  if (!githubDialog.open && added.length === 1 && added[0].kind === 'file') await openDoc(added[0].id, added[0].name, { push: true }).catch(() => {});
+  if (pending && !githubDialog.open && state.roots.some((r) => r.id === pending.root)) {
+    const { root, path, hash } = pending;
+    pending = null;
+    await openDoc(root, path, { hash }).catch(() => {});
+  } else if (!githubDialog.open && added.length === 1 && added[0].kind === 'file') await openDoc(added[0].id, added[0].name, { push: true }).catch(() => {});
   else if (!state.current) showWelcome();
   const left = [...new Set(added.flatMap((root) => root.skipped || []))];
   if (left.length) await ask(added.length === 1 ? `${added[0].name} was added` : `${added.length} folders were added`, notRead(left));
@@ -2201,7 +2248,10 @@ $('mdr-add').addEventListener('click', () => $('mdr-sources').showModal());
 
 function fromLocation() {
   const q = new URLSearchParams(location.search);
-  return q.get('root') && q.get('path') ? { root: q.get('root'), path: q.get('path'), hash: location.hash } : null;
+  if (!q.get('root') || !q.get('path')) return null;
+  // `src`: the address of the note's source on GitHub, in a link from another browser.
+  const src = q.get('src') || '';
+  return { root: q.get('root'), path: q.get('path'), hash: location.hash, src: src.length <= 2000 ? src : '' };
 }
 
 window.addEventListener('popstate', () => {
@@ -2228,9 +2278,16 @@ async function start() {
     showNotice('md-reader could not load the list of sources', err.message, { error: true });
     return;
   }
-  const target = fromLocation() || store.get('last', null);
+  const asked = fromLocation();
+  const target = asked || store.get('last', null);
   if (target && state.roots.some((r) => r.id === target.root)) await openDoc(target.root, target.path, target);
-  else showWelcome();
+  else if (asked?.src) {
+    // A link from another browser ("Print in Safari") to a note whose source is not here yet.
+    // Nothing is added by the link: the address is put into the dialog and the user adds it.
+    pending = asked;
+    showNotice('Add this note\'s source first', 'The link opens a note from a source on GitHub that is not in this browser yet. Add it, and the note opens.');
+    openGithub(asked.src);
+  } else showWelcome();
 }
 
 start();

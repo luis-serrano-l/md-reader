@@ -68,6 +68,7 @@ body { background: var(--ui-bg); color: var(--ui-ink); font-family: var(--ui-fon
        color: var(--ui-ink); cursor: pointer; white-space: nowrap; transition: background-color 0.12s, transform 0.06s; }
 .btn:hover { background: var(--ui-btn-hover); }
 .btn:active { transform: translateY(1px); }
+a.btn { text-decoration: none; }
 .btn.primary { background: var(--ui-accent); color: var(--ui-accent-ink); font-weight: 600; }
 .btn.primary:hover { background: var(--ui-accent-hover); }
 .btn.danger { color: var(--danger); }

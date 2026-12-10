@@ -63,6 +63,22 @@ export function parseGithubUrl(input) {
   return { owner, repo, ref, sub, kind: 'file' };
 }
 
+// The address that parseGithubUrl reads back as this source ({ repo: "owner/name", ref, sub,
+// kind }), or '' when there is none (a branch name with a "/" in it). It lets a link carry a
+// source to another browser ("Print in Safari" in app.js), where the user adds it as usual.
+export function sourceAddress({ repo, ref, sub = '', kind } = {}) {
+  if (typeof repo !== 'string' || typeof sub !== 'string' || !isRef(ref)) return '';
+  const tail = sub ? `/${sub.split('/').map(encodeURIComponent).join('/')}` : '';
+  const address = `https://github.com/${repo}/${kind === 'file' ? 'blob' : 'tree'}/${ref}${tail}`;
+  try {
+    const spec = parseGithubUrl(address);
+    const same = `${spec.owner}/${spec.repo}` === repo && spec.ref === ref && spec.sub === sub && spec.kind === kind;
+    return same ? address : '';
+  } catch {
+    return '';
+  }
+}
+
 // ---------- Submodules ----------
 
 // The repository that the address of a submodule names, as "owner/name", or null when it is

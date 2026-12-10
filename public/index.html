@@ -195,6 +195,21 @@
     </form>
   </dialog>
 
+  <!-- The home-screen app on an iPhone or iPad cannot print: the note is handed to Safari. -->
+  <dialog class="picker ask" id="mdr-print-safari" aria-labelledby="mdr-print-safari-title">
+    <form method="dialog" class="picker-form">
+      <h2 id="mdr-print-safari-title">Print in Safari</h2>
+      <p class="picker-help">The home-screen app cannot print: iOS does not allow it. Open this note in Safari and print it there, from the same panel. The first time, Safari asks you to add the note's source.</p>
+      <p class="picker-help ok" id="mdr-print-safari-state" role="status"></p>
+      <div class="picker-actions">
+        <button type="button" class="btn" id="mdr-print-safari-copy">Copy address</button>
+        <span class="picker-count"></span>
+        <button type="submit" class="btn">Close</button>
+        <a class="btn primary" id="mdr-print-safari-link">Open in Safari</a>
+      </div>
+    </form>
+  </dialog>
+
   <script src="vendor/markdown-it.min.js"></script>
   <script src="vendor/markdown-it-task-lists.min.js"></script>
   <script src="vendor/highlight.min.js"></script>
