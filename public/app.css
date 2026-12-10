@@ -252,8 +252,11 @@ details[open] > summary::before { transform: rotate(45deg); margin-bottom: 3px; 
 .mark-comment { color: var(--ui-muted); font-style: italic; overflow-wrap: anywhere; white-space: pre-wrap; }
 .mark-lost { color: var(--danger); font-size: var(--text-xs); font-weight: 600; }
 .mark-row.lost .mark-quote { color: var(--ui-muted); }
-/* Its two buttons lie over its corner while it is pointed at; on a touch screen, under it. */
-.mark-actions { position: absolute; top: 2px; right: 2px; display: flex; border-radius: var(--radius-s); background: var(--ui-bg-2);
+/* Its two buttons lie over its corner while it is pointed at, level with the first line of
+   the text, or with the last line of the comment where there is one; on a touch screen,
+   under it. */
+.mark-row:has(.mark-comment) .mark-actions { top: auto; bottom: 0; }
+.mark-actions { position: absolute; top: 0; right: 2px; display: flex; border-radius: var(--radius-s); background: var(--ui-bg-2);
                 opacity: 0; transition: opacity 0.12s; }
 .mark-row:hover .mark-actions, .mark-row:focus-within .mark-actions { opacity: 1; }
 .mark-actions .icon-btn { width: 27px; height: 27px; color: var(--ui-muted); }
