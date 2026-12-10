@@ -154,9 +154,15 @@ details[open] > summary::before { transform: rotate(45deg); margin-bottom: 3px; 
   .recent { position-anchor: --mdr-recent; position-area: bottom span-right; margin-top: 5px;
             position-try-fallbacks: flip-inline; }
 }
-.recent button { display: block; flex: none; width: 100%; text-align: left; font: inherit; padding: 5px 8px; cursor: pointer;
-                 border: 0; border-radius: var(--radius); background: none; color: var(--ui-ink); }
-.recent button:hover { background: var(--ui-btn); }
+.recent-row { display: flex; flex: none; align-items: center; gap: 3px; border-radius: var(--radius); }
+.recent-row:hover { background: var(--ui-btn); }
+.recent-open { display: block; flex: 1; min-width: 0; text-align: left; font: inherit; padding: 5px 8px; cursor: pointer;
+               border: 0; border-radius: var(--radius); background: none; color: var(--ui-ink); }
+/* Takes a note off the list: shown while the pointer is on its row, always on a touch screen. */
+.recent-remove { flex: none; width: 27px; height: 27px; margin-right: 3px; color: var(--ui-muted); opacity: 0; }
+.recent-remove .icon { width: 16.5px; height: 16.5px; }
+.recent-row:hover .recent-remove, .recent-remove:focus-visible { opacity: 1; }
+.recent-remove:hover { background: var(--ui-btn-hover); color: var(--danger); }
 .recent b, .recent span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .recent b { color: var(--ui-head); font-weight: 600; }
 .recent span { color: var(--ui-muted); font-size: var(--text-s); }
@@ -305,11 +311,13 @@ details[open] > summary::before { transform: rotate(45deg); margin-bottom: 3px; 
 /* Touch screens: nothing depends on hovering, and everything tapped is large enough. */
 @media (hover: none) {
   .root-actions { visibility: visible; background: none; }
+  .recent-remove { opacity: 1; }
 }
 @media (pointer: coarse) {
   .icon-btn, .zoom-value { width: var(--tap); height: var(--tap); }
   .zoom-value { width: auto; }
-  .recent button { min-height: var(--tap); }
+  .recent-open { min-height: var(--tap); }
+  .recent .recent-remove { width: var(--tap); height: var(--tap); margin-right: 0; }
   .find input { height: var(--tap); font-size: 16px; } /* 16px: an iPhone does not zoom into the field */
   .file, .root summary, .dir summary { padding-top: 8px; padding-bottom: 8px; }
   /* Room for the buttons of the source; --actions is how many it has (set in app.js). */

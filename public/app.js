@@ -91,13 +91,18 @@ function renderRecent() {
       const name = parts.pop();
       // A single file is its own source: its name is not repeated.
       const where = source.kind === 'file' ? sourceLine(source) : [source.name, ...parts].join(' / ');
-      const button = el('button', { type: 'button' }, [
-        el('b', { textContent: name.replace(/\.md$/i, '') }),
+      const title = name.replace(/\.md$/i, '');
+      const open = el('button', { type: 'button', className: 'recent-open' }, [
+        el('b', { textContent: title }),
         el('span', { textContent: where }),
       ]);
-      button.dataset.root = n.root;
-      button.dataset.path = n.path;
-      return button;
+      const label = `Remove ${title} from the recent notes`;
+      const remove = el('button', { type: 'button', className: 'icon-btn recent-remove', title: label }, [icon('close')]);
+      remove.setAttribute('aria-label', label);
+      const row = el('div', { className: 'recent-row' }, [open, remove]);
+      row.dataset.root = n.root;
+      row.dataset.path = n.path;
+      return row;
     }),
   );
 }
@@ -105,8 +110,18 @@ function renderRecent() {
 recentList.addEventListener('click', (event) => {
   const button = event.target.closest('button');
   if (!button) return;
+  const row = button.closest('.recent-row');
+  const { root, path } = row.dataset;
+  if (button.classList.contains('recent-remove')) {
+    // The list stays open, and the keyboard stays on it: the row that took this one's place.
+    const index = [...recentList.children].indexOf(row);
+    setRecent(without(state.recent, root, path));
+    const next = recentList.children[Math.min(index, recentList.children.length - 1)];
+    next?.querySelector('.recent-remove').focus();
+    return;
+  }
   recentList.hidePopover();
-  openDoc(button.dataset.root, button.dataset.path, { push: true });
+  openDoc(root, path, { push: true });
   if (isNarrow()) showPanel('sidebar', false);
   app.classList.remove('list');
 });
