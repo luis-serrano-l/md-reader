@@ -135,6 +135,17 @@ file busy".
   its button in the bar, without the open note; each row has a button that takes the note off
   the list (the popover stays open); the notes of a removed source leave it (a
   note that fails to open stays: the network may only be down). Placed with CSS anchor positioning, by `app.js` where there is none.
+- `public/jumps.js`: jump back. `samePlace`, `push`, `pop` and `withoutRoot`, pure, tested in
+  `test/jumps.test.js`: a stack of steps `{ root, path, place }`, `place` as `readingPlace()`
+  gives it. `app.js` ("Jump back") keeps it in memory only and shows an arrow at the top left
+  of the note (`#mdr-jump-back`, in `.jump-slot`, which marks the top of the desk; in full
+  screen with the bar it goes below it by `--bar-h`) for two minutes after the last jump.
+  A jump is a link in a note, a section or a highlight chosen in the right panel, or the
+  first match of a search that moves the note (`find.noted`). Code that jumps calls
+  `noteJump(from)` with `here()` read before anything moved (`jumpSoon()` where the browser
+  follows a `#` link itself); a jump that moved nothing leaves no step. Choosing a note in
+  the list or in Recent notes is no jump and forgets the stack (`clearJumps()`); a removed
+  source takes its steps along (`dropJumps`).
 - `public/icons.js`: the icons of the shell, as SVG path data. `icon(name)` builds the element
   with DOM calls (no inline style); a button in `index.html` names its icon with `data-icon`.
 - `public/settings.js`: fonts, colours and the page (margins, space between lines, lines spread

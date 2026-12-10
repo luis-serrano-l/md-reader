@@ -15,6 +15,7 @@ const PATHS = {
   printer: 'M7 9V4h10v5M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M7 14h10v6H7z',
   sliders: 'M4 7h9M17 7h3M4 17h3M11 17h9M13 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M7 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0',
   close: 'M6 6l12 12M18 6L6 18',
+  back: 'M19 12H5M11 6l-6 6l6 6',
   search: 'M4 11a7 7 0 1 0 14 0a7 7 0 1 0-14 0M16 16l4.5 4.5',
   up: 'M6 15l6-6l6 6',
   down: 'M6 9l6 6l6-6',

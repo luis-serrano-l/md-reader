@@ -117,6 +117,7 @@ same way, through its API; nothing is cloned and `git` is not needed.
 |---|---|
 | Panel, left edge of the bar | Show or hide the list of notes |
 | Clock, after the note's name | Recent notes: the notes opened before this one, the latest first, to go back to one. Kept on this device |
+| Arrow at the top left of the note | Jump back: shown for two minutes after a link, a section or a highlight chosen in the right panel, or a search took you elsewhere. It returns to the line you were at, one jump at a time, in another note too |
 | Magnifying glass, or `Ctrl+F` | Find in note: a field for the text to look for. Every match is highlighted; `Enter` goes to the next, `Shift+Enter` to the previous, `Esc` closes. In a browser, `Ctrl+F` once more from the field gives the browser's own search |
 | Sliders | View (continuous or pages), zoom, fonts and colours, and printing. In pages view `Page Up` / `Page Down` move one page, and "page 3 of 12" is shown at the bottom of the note |
 | − 100% + in that panel | Zoom the note, in full screen too (`Ctrl` with `+`, `-` or `0` in the desktop app, panel open or not) |
@@ -228,6 +229,7 @@ remembered, and switching keeps the place being read.
 | `public/render.js` | Markdown to HTML, in the page |
 | `public/pages.js` | Pages view: cuts the rendered note into Letter pages |
 | `public/highlights.js` | Highlights: finds a marked passage again in the text of the note |
+| `public/jumps.js` | Jump back: the places left by a jump |
 | `public/icons.js` | The icons of the buttons, drawn as SVG |
 | `public/settings.js` | Fonts and colours: the looks, the font lists, checking of stored values |
 | `public/backend.js` | The one place that talks to the desktop app or to GitHub |

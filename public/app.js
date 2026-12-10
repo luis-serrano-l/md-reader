@@ -7,6 +7,7 @@ import { icon, setIcon, fillIcons } from './icons.js';
 import { isRef } from './github-url.js';
 import { findMatches } from './find.js';
 import { clean, visit, without } from './recent.js';
+import { samePlace, push as pushJump, pop as popJump, withoutRoot } from './jumps.js';
 import { COLORS as MARK_COLORS, flatten, anchor, resolve as resolveMark, clean as cleanMarks, add as addMark, update as updateMark, remove as removeMark } from './highlights.js';
 import { PRESETS, FONTS, SIZE, MARGINS, LEADING, COLORS, DEFAULTS, normalize, variables, shownColor, shownLeading } from './settings.js';
 
@@ -139,6 +140,7 @@ recentList.addEventListener('click', (event) => {
     return;
   }
   recentList.hidePopover();
+  clearJumps(); // a note chosen from a list is a new start
   openDoc(root, path, { push: true });
   if (isNarrow()) showPanel('sidebar', false);
   app.classList.remove('list');
@@ -276,6 +278,7 @@ function renderTree(rootId, nodes) {
       button.dataset.root = rootId;
       button.dataset.path = node.path;
       button.addEventListener('click', () => {
+        clearJumps(); // a note chosen from a list is a new start
         openDoc(rootId, node.path, { push: true });
         if (isNarrow()) showPanel('sidebar', false);
         app.classList.remove('list'); // the list shown over a note in full screen
@@ -315,6 +318,7 @@ async function removeRoot(root) {
     history.replaceState(null, '', location.pathname);
   }
   setRecent(without(state.recent, root.id));
+  dropJumps(root.id);
   store.removeAll(`marks:${root.id}:`); // the highlights of its notes
   await loadRoots();
   if (!state.current) showWelcome();
@@ -383,7 +387,8 @@ function closeDoc() {
 
 const scrollKey = (root, path) => `scroll:${root}:${path}`;
 
-async function openDoc(root, path, { push = false, hash = '', keepScroll = false } = {}) {
+// `place`: the reading place to show, instead of the one kept for the note ("Jump back").
+async function openDoc(root, path, { push = false, hash = '', keepScroll = false, place } = {}) {
   let doc;
   try {
     const file = await backend.readDoc(root, path);
@@ -402,7 +407,7 @@ async function openDoc(root, path, { push = false, hash = '', keepScroll = false
     return;
   }
   const sameDoc = state.current?.root === root && state.current?.path === doc.path;
-  const place = keepScroll && sameDoc ? readingPlace() : null;
+  const kept = keepScroll && sameDoc ? readingPlace() : null;
   state.current = { root, path: doc.path };
   state.html = doc.html;
   state.toc = doc.toc;
@@ -419,6 +424,7 @@ async function openDoc(root, path, { push = false, hash = '', keepScroll = false
   );
   crumb.title = !rootInfo ? doc.path : rootInfo.kind === 'file' ? rootInfo.path : `${rootInfo.path}/${doc.path}`;
   markActive();
+  labelJumpBack();
   store.set('last', state.current);
   if (!keepScroll) setRecent(visit(state.recent, state.current)); // a live reload is not a visit
   else renderRecent();
@@ -431,9 +437,9 @@ async function openDoc(root, path, { push = false, hash = '', keepScroll = false
     after() {
       if (state.html !== doc.html) return; // another note was opened meanwhile
       const target = hash && document.getElementById(decodeURIComponent(hash.slice(1)));
-      if (keepScroll && sameDoc) showPlace(place);
+      if (keepScroll && sameDoc) showPlace(kept);
       else if (target) showNode(target);
-      else showPlace(store.get(scrollKey(root, doc.path), null));
+      else showPlace(place !== undefined ? place : store.get(scrollKey(root, doc.path), null));
     },
   });
   if (state.current?.root !== root || state.current?.path !== doc.path) return;
@@ -781,12 +787,87 @@ sheet.addEventListener('click', (event) => {
   const newTab = backend.kind !== 'tauri' && (event.ctrlKey || event.metaKey || event.shiftKey);
   if (link.dataset.doc && !newTab) {
     event.preventDefault();
+    noteJump(here(), { left: true });
     openDoc(state.current.root, link.dataset.doc, { push: true, hash: new URL(link.href).hash });
+  } else if (link.getAttribute('href')?.startsWith('#') && !newTab) {
+    jumpSoon(); // a heading of this note: the browser goes there itself
   } else if (link.target === '_blank' && backend.openExternal) {
     event.preventDefault();
     backend.openExternal(link.href).catch((err) => ask('The link could not be opened', err.message));
   }
 });
+
+// ---------- Jump back ----------
+// A link, a section or a highlight chosen in the right panel, or a search takes the reader
+// away from the line they were at. The place left is kept (jumps.js: a stack, in memory only)
+// and an arrow at the top left of the note leads back to it, one jump at a time, for two
+// minutes after the last jump. Code that jumps calls noteJump() with the place read before
+// anything moved; choosing a note in a list is no jump, and forgets the stack.
+
+const JUMP_TIME = 120000;
+const jumpButton = $('mdr-jump-back');
+let jumps = [];
+let jumpTimer = null;
+
+const here = () => (state.current ? { ...state.current, place: readingPlace() } : null);
+
+// `from`: where the reader was. Nothing is kept if they are still there, unless `left` says
+// that they are about to leave (another note is being opened).
+function noteJump(from, { left = false } = {}) {
+  if (!from || (!left && samePlace(from, here()))) return;
+  jumps = pushJump(jumps, from);
+  showJumpBack();
+}
+// For a jump that the browser makes itself, by following a link to a heading: after it.
+function jumpSoon() {
+  const from = here();
+  requestAnimationFrame(() => noteJump(from));
+}
+
+function labelJumpBack() {
+  const step = jumps.at(-1);
+  if (!step) return;
+  const other = step.root !== state.current?.root || step.path !== state.current?.path;
+  const text = other ? `Back to where you were, in ${step.path.split('/').pop()}` : 'Back to where you were';
+  jumpButton.title = text;
+  jumpButton.setAttribute('aria-label', text);
+}
+// The arrow, for two minutes from now.
+function showJumpBack() {
+  labelJumpBack();
+  jumpButton.hidden = false;
+  clearTimeout(jumpTimer);
+  jumpTimer = setTimeout(clearJumps, JUMP_TIME);
+}
+function clearJumps() {
+  clearTimeout(jumpTimer);
+  jumps = [];
+  if (document.activeElement === jumpButton) desk.focus({ preventScroll: true });
+  jumpButton.hidden = true;
+}
+// A source was removed: its steps lead nowhere.
+function dropJumps(root) {
+  jumps = withoutRoot(jumps, root);
+  if (jumps.length) labelJumpBack();
+  else clearJumps();
+}
+
+function jumpBack() {
+  let step;
+  do ({ step, rest: jumps } = popJump(jumps));
+  while (step && !state.roots.some((r) => r.id === step.root));
+  if (step) {
+    find.noted = false; // a search that goes on from here leaves a step again
+    if (step.root === state.current?.root && step.path === state.current?.path) showPlace(step.place);
+    else openDoc(step.root, step.path, { push: true, place: step.place });
+  }
+  if (jumps.length) showJumpBack();
+  else clearJumps();
+}
+jumpButton.addEventListener('click', jumpBack);
+
+// In full screen the bar lies over the top of the note: the arrow goes below it (app.css).
+new ResizeObserver(() => app.style.setProperty('--bar-h', `${$('mdr-bar').offsetHeight}px`)).observe($('mdr-bar'));
 
 // ---------- Zoom and panels ----------
 
@@ -856,7 +937,9 @@ crumb.addEventListener('click', () => {
 });
 // On a touch screen the outline over the note has done its work once a heading is chosen.
 outline.addEventListener('click', (event) => {
-  if (event.target.closest('a')) outlineDone();
+  if (!event.target.closest('a')) return;
+  jumpSoon(); // the browser follows the link itself
+  outlineDone();
 });
 // The window crosses one of the widths (turned tablet, resized window): a panel that would
 // now lie over the note is put away; one that has its own column again is as it was chosen.
@@ -1051,7 +1134,8 @@ const findInput = $('mdr-find-input');
 const findCount = $('mdr-find-count');
 const FIND_BLOCKS = 'p, li, pre, h1, h2, h3, h4, h5, h6, td, th, dt, dd, figcaption';
 const canHighlight = typeof Highlight === 'function' && Boolean(window.CSS?.highlights);
-const find = { open: false, ranges: [], current: -1 };
+// `noted`: this search has already left its step to jump back to ("Jump back").
+const find = { open: false, ranges: [], current: -1, noted: false };
 // The two highlights stay registered and are filled and emptied: WebKit paints again when a
 // highlight's own ranges change, but not when a highlight is taken out of the registry.
 const marks = canHighlight ? { all: new Highlight(), current: new Highlight() } : null;
@@ -1099,12 +1183,20 @@ function showMatch(index, { scroll = true } = {}) {
     if (range) selection.addRange(range);
   }
   if (!range || !scroll) return;
-  if (isBook()) return showPageOf(range.startContainer.parentElement);
-  const spot = range.getBoundingClientRect();
-  const box = desk.getBoundingClientRect();
-  // In full screen the top bar lies over the top of the note.
-  const top = box.top + (isFull() ? bar.getBoundingClientRect().height : 0) + 8;
-  if (spot.top < top || spot.bottom > box.bottom - 8) desk.scrollTop += spot.top + spot.height / 2 - (box.top + box.height / 2);
+  // The first match of a search that moves the note leaves a step to jump back to.
+  const from = find.noted ? null : here();
+  if (isBook()) showPageOf(range.startContainer.parentElement);
+  else {
+    const spot = range.getBoundingClientRect();
+    const box = desk.getBoundingClientRect();
+    // In full screen the top bar lies over the top of the note.
+    const top = box.top + (isFull() ? bar.getBoundingClientRect().height : 0) + 8;
+    if (spot.top < top || spot.bottom > box.bottom - 8) desk.scrollTop += spot.top + spot.height / 2 - (box.top + box.height / 2);
+  }
+  if (from && !samePlace(from, here())) {
+    noteJump(from);
+    find.noted = true;
+  }
 }
 
 // Searches the note for what the field says. `keep`: after a new layout, the same match
@@ -1150,6 +1242,7 @@ function openFind() {
   if (find.open) return;
   find.open = true;
   find.current = -1;
+  find.noted = false;
   runFind();
 }
 function closeFind() {
@@ -1561,8 +1654,10 @@ marksPanel.addEventListener('click', (event) => {
   const entry = noted.shown.find((e) => e.mark.id === id);
   if (!entry) return;
   // On a touch screen the panel over the note has done its work.
+  const from = here();
   outlineDone();
   showMark(entry);
+  noteJump(from);
 });
 
 // The right panel lists the sections of the note or its highlights.
@@ -2018,6 +2113,7 @@ async function addGithub() {
       have.delete(sub);
       removed += 1;
       setRecent(without(state.recent, root.id));
+      dropJumps(root.id);
       if (state.current?.root === root.id) {
         closeDoc();
         history.replaceState(null, '', location.pathname);
