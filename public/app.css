@@ -181,9 +181,10 @@ details[open] > summary::before { transform: rotate(45deg); margin-bottom: 3px; 
              white-space: nowrap; pointer-events: none; }
 /* Jump back: an arrow at the top left of the note, for two minutes after a jump (a link, a
    section, a search), that leads back to the place left. Its slot has no height: it only
-   marks the top of the desk, below the bar. */
+   marks the top of the desk, below the bar. app.js puts it beside the text (--jump-x), where
+   the margin of the note has room for it. */
 .jump-slot { position: relative; flex: none; height: 0; z-index: 4; }
-.jump-back { position: absolute; top: 13px; left: calc(13px + env(safe-area-inset-left)); display: grid; place-items: center;
+.jump-back { position: absolute; top: 34px; left: max(calc(13px + env(safe-area-inset-left)), var(--jump-x, 0px)); display: grid; place-items: center;
              width: var(--btn); height: var(--btn); padding: 0; border: 1px solid var(--ui-line); border-radius: 50%;
              background: var(--ui-bg); color: var(--ui-ink); box-shadow: 0 3px 13px var(--ui-shadow); cursor: pointer;
              opacity: 1; transition: display, opacity ease-out, background-color; transition-duration: 0.2s;
@@ -281,6 +282,12 @@ details[open] > summary::before { transform: rotate(45deg); margin-bottom: 3px; 
             cursor: pointer; flex: none; }
 .mark-dot:hover { transform: scale(1.15); }
 .mark-dot[aria-pressed="true"] { outline: 2px solid var(--ui-ink); outline-offset: 2px; }
+/* The comment of the highlight that was clicked, under the buttons; a click on it edits it. */
+.mark-said { display: block; box-sizing: border-box; width: min(296px, calc(100vw - 34px)); max-height: 38.2vh; overflow: auto;
+             margin: 5px 0 0; padding: 8px; border: 0; border-top: 1px solid var(--ui-line); background: none; color: var(--ui-ink);
+             font: inherit; font-size: var(--text-s); line-height: var(--tight); text-align: left; white-space: pre-wrap;
+             overflow-wrap: anywhere; cursor: text; }
+.mark-said[hidden] { display: none; }
 .mark-note:not([hidden]) { display: grid; gap: 8px; width: min(296px, calc(100vw - 34px)); padding: 3px; }
 .mark-note textarea { font: inherit; font-size: var(--text-s); line-height: var(--tight); padding: 8px; resize: vertical; min-height: 55px;
                       max-height: 38.2vh; border: 1px solid var(--ui-line); border-radius: var(--radius); background: var(--ui-field);
@@ -439,8 +446,8 @@ details[open] > summary::before { transform: rotate(45deg); margin-bottom: 3px; 
 .app.reading .bar :is(#mdr-toggle-sidebar, .bar-sep) { display: none; }
 .app.reading:not(.chrome) .page-info { display: none; }
 /* The arrow that jumps back shows without the bar, and below it (--bar-h, set by app.js). */
-.app.reading .jump-back { top: calc(13px + env(safe-area-inset-top)); left: 13px; }
-.app.reading.chrome .jump-back { top: calc(var(--bar-h, 45px) + 13px); }
+.app.reading .jump-back { top: calc(34px + env(safe-area-inset-top)); left: max(13px, var(--jump-x, 0px)); }
+.app.reading.chrome .jump-back { top: calc(var(--bar-h, 45px) + 21px); }
 /* The list of notes over the note (.list): asked for by a tap on the name in that bar. */
 .app.reading.list .sidebar { display: flex; position: fixed; inset: 0 auto 0 0; width: var(--over-w); z-index: 6; border-right: 0;
                              box-shadow: 0 0 0 100vmax var(--ui-scrim), 0 0 34px var(--ui-shadow); }

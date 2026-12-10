@@ -31,7 +31,7 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin === self.location.origin) {
-    if (url.pathname.endsWith('/gh-asset')) event.respondWith(privateImage(request, url));
+    if (url.pathname.endsWith('/gh-asset')) event.respondWith(privateImage(event, request, url));
     else if (url.pathname.endsWith('/__token')) event.respondWith(new Response('', { status: 404 }));
     else event.respondWith(shell(event, request));
   } else if (url.origin === API || url.origin === RAW) {
@@ -76,7 +76,7 @@ async function fromGithub(request, key) {
 
 // An image of a private repository, asked for by an <img> of a note. Only images, only as
 // images: opened as a page it would be an SVG running in the app's own origin.
-async function privateImage(request, url) {
+async function privateImage(event, request, url) {
   const repo = url.searchParams.get('repo') || '';
   const ref = url.searchParams.get('ref') || '';
   const path = url.searchParams.get('path') || '';
@@ -91,10 +91,15 @@ async function privateImage(request, url) {
   const hit = await (await caches.open(PRIVATE)).match(new URL('__token', self.registration.scope).href);
   const token = hit ? (await hit.text()).trim() : '';
   const upstream = `${API}/repos/${repo}/contents/${path.split('/').map(encodeURIComponent).join('/')}?ref=${encodeURIComponent(ref)}`;
-  const res = await fromGithub(
+  // The kept copy answers at once, so a note opened again has its pictures without waiting;
+  // GitHub is still asked, and a picture that changed shows the next time.
+  const asked = fromGithub(
     new Request(upstream, { headers: { Accept: 'application/vnd.github.raw+json', ...(token ? { Authorization: `Bearer ${token}` } : {}) } }),
     upstream,
   );
+  const kept = await (await caches.open(NOTES)).match(upstream, { ignoreVary: true });
+  if (kept) event.waitUntil(asked.catch(() => {}));
+  const res = kept || (await asked);
   if (!res.ok) return new Response('Not found', { status: 404 });
   return new Response(res.body, {
     headers: {

@@ -317,6 +317,7 @@ async function removeRoot(root) {
     closeDoc();
     history.replaceState(null, '', location.pathname);
   }
+  dropKept(root.id);
   setRecent(without(state.recent, root.id));
   dropJumps(root.id);
   store.removeAll(`marks:${root.id}:`); // the highlights of its notes
@@ -387,11 +388,77 @@ function closeDoc() {
 
 const scrollKey = (root, path) => `scroll:${root}:${path}`;
 
+// Notes read in this session, by source and path (memory only, the last KEPT_MAX). A note
+// that is kept shows at once when it is chosen again; it is then read again behind the note,
+// and laid out again only if its text changed. The recent notes are read ahead (warmRecent),
+// so the first change to one of them is as fast.
+const KEPT_MAX = 34;
+const keptDocs = new Map();
+const warmed = new Set(); // read ahead once, also when that failed
+const keptKey = (root, path) => `${root}\n${path}`;
+function keepDoc(root, path, file) {
+  for (const key of new Set([keptKey(root, path), keptKey(root, file.path)])) {
+    keptDocs.delete(key); // last used, last to go
+    keptDocs.set(key, file);
+  }
+  while (keptDocs.size > KEPT_MAX) keptDocs.delete(keptDocs.keys().next().value);
+}
+function dropKept(root) {
+  for (const key of [...keptDocs.keys()]) if (key.startsWith(`${root}\n`)) keptDocs.delete(key);
+}
+async function readFresh(root, path) {
+  const file = await backend.readDoc(root, path);
+  if (state.roots.some((r) => r.id === root)) keepDoc(root, path, file); // not of a source removed meanwhile
+  return file;
+}
+// The kept copy was shown: the note as it is now, behind it. A note that is gone (GitHub
+// says so; on this computer, any failure) is no longer kept and says so in place of its text;
+// another failure changes nothing (the network may only be down).
+async function refreshKept(root, path, shown) {
+  const open = () => state.current?.root === root && state.current?.path === shown.path;
+  let file;
+  try {
+    file = await readFresh(root, path);
+  } catch (err) {
+    if (!err?.notFound && state.roots.find((r) => r.id === root)?.github) return;
+    for (const key of [keptKey(root, path), keptKey(root, shown.path)]) keptDocs.delete(key);
+    if (open()) openDoc(root, path);
+    return;
+  }
+  if (file.source === shown.source && file.path === shown.path) return;
+  await layoutQueue; // the kept copy is on the sheet, at its place
+  if (open()) openDoc(root, path, { keepScroll: true, file });
+}
+// Reads the recent notes that are not kept yet, one after the other, when the page is idle.
+let warming = false;
+async function warmRecent() {
+  if (warming) return;
+  warming = true;
+  try {
+    for (;;) {
+      const next = state.recent.find((n) => {
+        const key = keptKey(n.root, n.path);
+        return !keptDocs.has(key) && !warmed.has(key) && state.roots.some((r) => r.id === n.root);
+      });
+      if (!next) break;
+      warmed.add(keptKey(next.root, next.path));
+      await new Promise((resolve) => (window.requestIdleCallback ? requestIdleCallback(resolve, { timeout: 2000 }) : setTimeout(resolve, 200)));
+      await readFresh(next.root, next.path).catch(() => {});
+    }
+  } finally {
+    warming = false;
+  }
+}
+
 // `place`: the reading place to show, instead of the one kept for the note ("Jump back").
-async function openDoc(root, path, { push = false, hash = '', keepScroll = false, place } = {}) {
+// `file`: the note as it was just read, instead of reading it (refreshKept).
+async function openDoc(root, path, { push = false, hash = '', keepScroll = false, place, file: given } = {}) {
   let doc;
   try {
-    const file = await backend.readDoc(root, path);
+    // A live reload reads the note again; a note that was chosen shows its kept copy first.
+    const known = given || keepScroll ? null : keptDocs.get(keptKey(root, path));
+    const file = given ?? known ?? await readFresh(root, path);
+    if (known) refreshKept(root, path, known);
     doc = {
       path: file.path,
       ...render(file.source, {
@@ -428,6 +495,7 @@ async function openDoc(root, path, { push = false, hash = '', keepScroll = false
   store.set('last', state.current);
   if (!keepScroll) setRecent(visit(state.recent, state.current)); // a live reload is not a visit
   else renderRecent();
+  warmRecent();
 
   const url = docUrl(root, doc.path) + hash;
   if (push) history.pushState(null, '', url);
@@ -517,8 +585,7 @@ function whenImagesLoaded(within, limit) {
 // Images of a private GitHub repository, where the page itself has to fetch them (backend.js).
 // Resolves when they have their addresses, or after `limit` ms.
 function fillImages(root, limit = 4000) {
-  const note = state.current && `${state.current.root}:${state.current.path}`;
-  const filled = backend.fillImages?.(root, note);
+  const filled = backend.fillImages?.(root);
   return filled ? Promise.race([filled, new Promise((resolve) => setTimeout(resolve, limit))]) : Promise.resolve();
 }
 
@@ -632,6 +699,7 @@ function layout({ paged = state.paged, keepPlace = false, place, after } = {}) {
     lastWidth = sheet.getBoundingClientRect().width;
     updateSpy();
     updatePageInfo();
+    placeJumpBack();
   });
   layoutQueue = task.catch(() => {});
   return task;
@@ -832,10 +900,23 @@ function labelJumpBack() {
   jumpButton.title = text;
   jumpButton.setAttribute('aria-label', text);
 }
+// The arrow goes beside the text: its right edge 13px left of the column of text, in the
+// margin of the note. Where that margin has no room for it (a narrow window), the CSS keeps
+// it at the left edge of the desk.
+function placeJumpBack() {
+  if (jumpButton.hidden) return;
+  const slot = jumpButton.parentElement;
+  const left = desk.getBoundingClientRect().left;
+  // Pages lie side by side in a book: the one on screen.
+  const box = [...sheet.querySelectorAll(':scope > .page')].find((page) => page.getBoundingClientRect().right > left + 1) ?? sheet;
+  const text = box.getBoundingClientRect().left + parseFloat(getComputedStyle(box).paddingLeft) * currentZoom();
+  slot.style.setProperty('--jump-x', `${Math.round(text - slot.getBoundingClientRect().left - 13 - jumpButton.offsetWidth)}px`);
+}
 // The arrow, for two minutes from now.
 function showJumpBack() {
   labelJumpBack();
   jumpButton.hidden = false;
+  placeJumpBack();
   clearTimeout(jumpTimer);
   jumpTimer = setTimeout(clearJumps, JUMP_TIME);
 }
@@ -868,6 +949,10 @@ jumpButton.addEventListener('click', jumpBack);
 
 // In full screen the bar lies over the top of the note: the arrow goes below it (app.css).
 new ResizeObserver(() => app.style.setProperty('--bar-h', `${$('mdr-bar').offsetHeight}px`)).observe($('mdr-bar'));
+// A panel, the window or the zoom changed where the text begins.
+const jumpPlacer = new ResizeObserver(placeJumpBack);
+jumpPlacer.observe(desk);
+jumpPlacer.observe(sheet);
 
 // ---------- Zoom and panels ----------
 
@@ -1325,6 +1410,7 @@ const markTools = $('mdr-mark-tools');
 const markDots = $('mdr-mark-dots');
 const markNote = $('mdr-mark-note');
 const markText = $('mdr-mark-text');
+const markSaid = $('mdr-mark-said');
 const marksPanel = $('mdr-marks');
 // Below the matches of the search, which are painted over them.
 const paints = canHighlight
@@ -1470,11 +1556,13 @@ function hideMarkBar() {
   noted.pending = null;
   noted.target = null;
   markNote.hidden = true;
+  markSaid.hidden = true;
   markTools.hidden = false;
   if (markBarOpen()) markBar.hidePopover();
 }
 
-// The colours and the buttons, for the highlight `id` or (without one) for the selection.
+// The colours and the buttons, for the highlight `id` or (without one) for the selection. A
+// highlight shows its comment under them.
 function showMarkTools(id, spot) {
   const mark = noted.list.find((m) => m.id === id);
   noted.target = mark ? id : null;
@@ -1482,6 +1570,8 @@ function showMarkTools(id, spot) {
   markTools.hidden = false;
   for (const dot of markDots.children) dot.setAttribute('aria-pressed', String(dot.dataset.color === mark?.color));
   $('mdr-mark-remove').hidden = !mark;
+  markSaid.textContent = mark?.comment ?? '';
+  markSaid.hidden = !mark?.comment;
   placeMarkBar(spot, !mark && isTouch()); // a selection under a finger: at the edge
 }
 
@@ -1492,6 +1582,7 @@ function editMarkComment(id, spot) {
   noted.target = id;
   noted.pending = null;
   markTools.hidden = true;
+  markSaid.hidden = true;
   markNote.hidden = false;
   markText.value = mark.comment;
   placeMarkBar(spot);
@@ -1559,6 +1650,21 @@ function markSelection(color) {
   return made.id;
 }
 
+// The search field of the top bar, filled with the selection or with the highlight's text. A
+// match never runs over two blocks, so of several lines the first one is searched for.
+function findMarked(id) {
+  const all = id ? noted.list.find((m) => m.id === id)?.quote : window.getSelection().toString();
+  const line = (all ?? '').split(/[\r\n]+/).map((part) => part.replace(/\s+/g, ' ').trim()).find(Boolean);
+  if (!line) return;
+  const wasOpen = find.open;
+  if (!id) window.getSelection().removeAllRanges();
+  hideMarkBar();
+  findInput.value = line.slice(0, 200);
+  find.noted = false;
+  openFind();
+  if (wasOpen) runFind();
+}
+
 // A press on the bar must not take the selection away before the click arrives.
 markBar.addEventListener('mousedown', (event) => {
   if (!event.target.closest('textarea')) event.preventDefault();
@@ -1573,6 +1679,8 @@ markTools.addEventListener('click', (event) => {
     store.set('mark-color', color);
     setMarks(updateMark(noted.list, id, { color }));
     showMarkTools(id, spot); // stays, to try another colour
+  } else if (button.id === 'mdr-mark-find') {
+    findMarked(id);
   } else if (button.id === 'mdr-mark-comment') {
     const made = id ?? markSelection(lastMarkColor());
     if (made) editMarkComment(made, spot);
@@ -1588,6 +1696,7 @@ markNote.addEventListener('submit', (event) => {
   hideMarkBar();
   setMarks(updateMark(noted.list, id, { comment }));
 });
+markSaid.addEventListener('click', () => noted.target && editMarkComment(noted.target, noted.spot));
 $('mdr-mark-cancel').addEventListener('click', hideMarkBar);
 markText.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') {
@@ -1897,6 +2006,7 @@ async function updateRoot(root, button) {
       removed.length && `Removed: ${names(removed)}.`,
     ].filter(Boolean);
     if (parts.length) {
+      dropKept(root.id); // what is kept of it is the note before the update
       await loadRoots();
       const open = state.current?.root === root.id ? state.current.path : null;
       // A note that is gone says so in place of its text; a changed one is read again.
@@ -2155,6 +2265,7 @@ async function addGithub() {
       await backend.removeRoot(root.id);
       have.delete(sub);
       removed += 1;
+      dropKept(root.id);
       setRecent(without(state.recent, root.id));
       dropJumps(root.id);
       if (state.current?.root === root.id) {

@@ -20,8 +20,8 @@
 //   tree(rootId)               -> { nodes, truncated }
 //   readDoc(rootId, path)      -> { path, source }
 //   assetUrl(rootId, path)     -> URL of an image inside the folder
-//   fillImages(container, note)-> promise; gives the images of a private repository their
-//                                 addresses where no service worker does (`note` names the open note)
+//   fillImages(container)      -> promise; gives the images of a private repository their
+//                                 addresses where no service worker does
 //   watch(rootId, path, fn)    -> stop function; fn runs when the note changes on disk
 //   watchTrees(fn)             -> desktop only; fn(rootId) runs when a note or a folder of a local
 //                                 source was added, removed or renamed on disk

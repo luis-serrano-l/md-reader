@@ -382,11 +382,14 @@ const info = (s) => ({
 // first visit), the images with such an address are fetched here with the token and shown from
 // memory. Only images, and only as images. `note` names the open note: the images made for
 // another one are let go. Resolves once every such image has its address (pages are cut after).
-let shown = { note: null, urls: new Map() };
+// The images fetched so far stay (the last SHOWN_MAX, by address), so a note opened again
+// has its pictures at once; an update, a removed source or a cleared token forgets them.
+const SHOWN_MAX = 233;
+let shown = { urls: new Map() };
 
 function forgetShown() {
   for (const url of shown.urls.values()) url.then((made) => made && URL.revokeObjectURL(made));
-  shown = { note: null, urls: new Map() };
+  shown = { urls: new Map() };
 }
 
 async function privateImage(address) {
@@ -402,19 +405,28 @@ async function privateImage(address) {
   }
 }
 
-function fillImages(container, note) {
+function fillImages(container) {
   if (typeof navigator !== 'undefined' && navigator.serviceWorker?.controller) return Promise.resolve();
-  if (shown.note !== note) forgetShown();
-  shown.note = note;
   const { urls } = shown;
   const filled = [];
   for (const img of container.querySelectorAll('img')) {
     const address = img.getAttribute('src') || '';
     if (!address.startsWith('gh-asset?')) continue;
-    if (!urls.has(address)) urls.set(address, privateImage(address));
-    filled.push(urls.get(address).then((made) => {
-      if (made && shown.urls === urls) img.src = made;
+    const made = urls.get(address) ?? privateImage(address);
+    urls.delete(address); // last used, last to go
+    urls.set(address, made);
+    made.then((url) => {
+      if (!url && urls.get(address) === made) urls.delete(address); // a failure is tried again
+    });
+    filled.push(made.then((url) => {
+      if (url && shown.urls === urls && urls.get(address) === made) img.src = url;
     }));
+  }
+  // The oldest go; never one of this note, which were just used.
+  for (const [address, made] of urls) {
+    if (urls.size <= SHOWN_MAX) break;
+    urls.delete(address);
+    made.then((url) => url && URL.revokeObjectURL(url));
   }
   return Promise.all(filled);
 }
@@ -564,6 +576,7 @@ export function webBackend({ store: kept, tokens: keys, hosted = true } = {}) {
       await forgetKept(); // what was read with the token does not stay behind
     },
     async removeRoot(id) {
+      forgetShown();
       const gone = find(id);
       sources = sources.filter((s) => s.id !== id);
       await save();

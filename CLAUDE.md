@@ -122,7 +122,10 @@ file busy".
   printed). `applyMarks()` runs in `layout()`: code that rebuilds the sheet outside it must
   call it too. The bar (`#mdr-mark-bar`, `popover="manual"`, placed by `app.js`) is for a
   selection or for the highlight that was clicked (`markAt`: a highlight is no element, so
-  the click is compared with the rectangles of its ranges). For a selection on a touch screen
+  the click is compared with the rectangles of its ranges); a clicked highlight shows its
+  comment under the buttons (`#mdr-mark-said`, a click on it edits it), and the search button
+  (`findMarked`) puts the selection or the highlight's text, its first line, into the search
+  field. For a selection on a touch screen
   it is docked at the bottom edge of the window and larger (`.mark-bar.docked`; `.top` when
   the selection reaches down there): iOS shows its own menu at the selection and the page
   cannot know where. The right panel has two tabs,
@@ -135,11 +138,23 @@ file busy".
   its button in the bar, without the open note; each row has a button that takes the note off
   the list (the popover stays open); the notes of a removed source leave it (a
   note that fails to open stays: the network may only be down). Placed with CSS anchor positioning, by `app.js` where there is none.
+- Kept notes (`app.js`, above `openDoc`): the notes read in this session stay in memory
+  (`keptDocs`, the last 34, by source and path). `openDoc` shows a kept note at once and reads
+  it again behind it (`refreshKept`: laid out again only if the text changed); a live reload
+  always reads. `warmRecent()` reads the recent notes ahead when the page is idle. A removed
+  or updated source drops its notes (`dropKept`). Read a note with `readFresh`, not
+  `backend.readDoc`, so the copy stays current.
+  Images of a private repository are kept too: `sw.js` answers `gh-asset?…` with its kept
+  copy at once and asks GitHub behind it; where there is no worker, `fillImages()` keeps the
+  blobs it made (the last 233, by address) until an update, a removed source or a cleared token.
 - `public/jumps.js`: jump back. `samePlace`, `push`, `pop` and `withoutRoot`, pure, tested in
   `test/jumps.test.js`: a stack of steps `{ root, path, place }`, `place` as `readingPlace()`
   gives it. `app.js` ("Jump back") keeps it in memory only and shows an arrow at the top left
   of the note (`#mdr-jump-back`, in `.jump-slot`, which marks the top of the desk; in full
   screen with the bar it goes below it by `--bar-h`) for two minutes after the last jump.
+  `placeJumpBack()` puts it beside the column of text (`--jump-x` on the slot; called by
+  `layout()` and when the desk or the sheet changes size), at the left edge where the margin
+  has no room.
   A jump is a link in a note, a section or a highlight chosen in the right panel, or the
   first match of a search that moves the note (`find.noted`). Code that jumps calls
   `noteJump(from)` with `here()` read before anything moved (`jumpSoon()` where the browser
