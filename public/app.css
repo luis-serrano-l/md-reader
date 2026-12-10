@@ -249,6 +249,16 @@ details[open] > summary::before { transform: rotate(45deg); margin-bottom: 3px; 
    app.js places it; it is in the top layer, so it also shows in full screen. */
 .mark-bar { position: fixed; inset: auto; margin: 0; padding: 5px; border: 1px solid var(--ui-line); border-radius: 13px;
             background: var(--ui-bg); color: var(--ui-ink); box-shadow: 0 13px 34px var(--ui-shadow), 0 2px 8px var(--ui-shadow); }
+/* Docked (a selection under a finger): at the bottom edge, or the top one, and larger, since
+   it is no longer next to the text. */
+.mark-bar.docked { top: auto; bottom: calc(21px + env(safe-area-inset-bottom)); left: 50%; translate: -50% 0; padding: 8px 13px;
+                   border-radius: 34px; box-shadow: 0 21px 55px var(--ui-shadow), 0 3px 13px var(--ui-shadow); }
+.mark-bar.docked.top { bottom: auto; top: calc(21px + env(safe-area-inset-top)); }
+.mark-bar.docked .mark-tools { gap: 13px; }
+.mark-bar.docked .mark-dots { gap: 21px; padding: 0 8px; }
+.mark-bar.docked .mark-dot { width: 43px; height: 43px; }
+.mark-bar.docked .icon-btn { width: 55px; height: 55px; }
+.mark-bar.docked .icon-btn svg { width: 34px; height: 34px; }
 .mark-tools:not([hidden]) { display: flex; align-items: center; gap: 3px; }
 .mark-dots { display: flex; align-items: center; gap: 5px; padding: 0 5px; }
 .mark-dot { width: 21px; height: 21px; padding: 0; border: 1px solid var(--ui-shadow); border-radius: 50%; background: var(--mark);

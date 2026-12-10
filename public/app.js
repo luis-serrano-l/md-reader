@@ -1298,7 +1298,8 @@ function selectedMark() {
     { node: last, offset: nodes[last] === range.endContainer ? range.endOffset : nodes[last].length },
   );
   if (!where) return null;
-  // The bar goes above the first line with a mouse, below the last one under a finger.
+  // The bar goes above the first line with a mouse, below the last one under a finger (the
+  // bar of a selection under a finger is docked instead, but its comment field comes here).
   const lines = [...range.getClientRects()].filter((box) => box.width > 0 && box.height > 0);
   const whole = range.getBoundingClientRect();
   const line = (isTouch() ? lines.at(-1) : lines[0]) ?? whole;
@@ -1306,9 +1307,22 @@ function selectedMark() {
 }
 
 // Shows the bar at `spot` ({ top, bottom, left, width } in the window), inside the window.
-function placeMarkBar(spot) {
+// With `dock` it does not go to the spot but to the bottom edge of the window (CSS, class
+// `docked`), larger: next to a selection under a finger it would lie under the menu that iOS
+// shows there, whose place the page cannot know. Only a selection that reaches down to the
+// bar sends it to the top edge (`top`).
+function placeMarkBar(spot, dock = false) {
   if (!markBarOpen()) markBar.showPopover();
   noted.spot = spot;
+  markBar.classList.toggle('docked', dock);
+  if (dock) {
+    markBar.style.top = '';
+    markBar.style.left = '';
+    // 27: the handles of the selection; 34: the bar's distance from the edge, and some air.
+    markBar.classList.toggle('top', spot.bottom + 27 > window.innerHeight - markBar.offsetHeight - 34);
+    return;
+  }
+  markBar.classList.remove('top');
   const width = markBar.offsetWidth;
   const height = markBar.offsetHeight;
   const gap = isTouch() ? 27 : 8; // under a finger: clear of the handles of the selection
@@ -1337,7 +1351,7 @@ function showMarkTools(id, spot) {
   markTools.hidden = false;
   for (const dot of markDots.children) dot.setAttribute('aria-pressed', String(dot.dataset.color === mark?.color));
   $('mdr-mark-remove').hidden = !mark;
-  placeMarkBar(spot);
+  placeMarkBar(spot, !mark && isTouch()); // a selection under a finger: at the edge
 }
 
 // The field for the comment of a highlight, in place of the buttons.

@@ -122,7 +122,10 @@ file busy".
   printed). `applyMarks()` runs in `layout()`: code that rebuilds the sheet outside it must
   call it too. The bar (`#mdr-mark-bar`, `popover="manual"`, placed by `app.js`) is for a
   selection or for the highlight that was clicked (`markAt`: a highlight is no element, so
-  the click is compared with the rectangles of its ranges). The right panel has two tabs,
+  the click is compared with the rectangles of its ranges). For a selection on a touch screen
+  it is docked at the bottom edge of the window and larger (`.mark-bar.docked`; `.top` when
+  the selection reaches down there): iOS shows its own menu at the selection and the page
+  cannot know where. The right panel has two tabs,
   Sections (`#mdr-sections`, the outline) and Highlights (`#mdr-marks`); a highlight whose
   text is gone stays in the list as "not found". The colours are `--mark-*` on `:root` in
   `app.css`, because the shell shows them too.
