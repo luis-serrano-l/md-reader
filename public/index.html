@@ -65,13 +65,13 @@
 
   <!-- Highlights: the small bar at a selection or at a highlight (app.js places it). -->
   <div class="mark-bar" id="mdr-mark-bar" popover="manual">
+    <button type="button" class="mark-said" id="mdr-mark-said" title="Edit the comment" hidden></button>
     <div class="mark-tools" id="mdr-mark-tools" role="toolbar" aria-label="Highlight">
       <span class="mark-dots" id="mdr-mark-dots" role="group" aria-label="Colour"></span>
       <button type="button" class="icon-btn" id="mdr-mark-find" data-icon="search" title="Search for this text" aria-label="Search for this text"></button>
       <button type="button" class="icon-btn" id="mdr-mark-comment" data-icon="comment" title="Comment" aria-label="Comment"></button>
       <button type="button" class="icon-btn" id="mdr-mark-remove" data-icon="trash" title="Remove the highlight" aria-label="Remove the highlight"></button>
     </div>
-    <button type="button" class="mark-said" id="mdr-mark-said" title="Edit the comment" hidden></button>
     <form class="mark-note" id="mdr-mark-note" hidden>
       <textarea id="mdr-mark-text" rows="4" maxlength="2000" aria-label="Comment on the highlight" placeholder="Your comment"></textarea>
       <div class="mark-note-actions">

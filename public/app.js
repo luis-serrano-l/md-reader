@@ -1562,7 +1562,7 @@ function hideMarkBar() {
 }
 
 // The colours and the buttons, for the highlight `id` or (without one) for the selection. A
-// highlight shows its comment under them.
+// highlight shows its comment above them.
 function showMarkTools(id, spot) {
   const mark = noted.list.find((m) => m.id === id);
   noted.target = mark ? id : null;

@@ -123,7 +123,7 @@ file busy".
   call it too. The bar (`#mdr-mark-bar`, `popover="manual"`, placed by `app.js`) is for a
   selection or for the highlight that was clicked (`markAt`: a highlight is no element, so
   the click is compared with the rectangles of its ranges); a clicked highlight shows its
-  comment under the buttons (`#mdr-mark-said`, a click on it edits it), and the search button
+  comment above the buttons (`#mdr-mark-said`, a click on it edits it), and the search button
   (`findMarked`) puts the selection or the highlight's text, its first line, into the search
   field. For a selection on a touch screen
   it is docked at the bottom edge of the window and larger (`.mark-bar.docked`; `.top` when
