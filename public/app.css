@@ -172,7 +172,12 @@ details[open] > summary::before { transform: rotate(45deg); margin-bottom: 3px; 
 .recent b, .recent span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .recent b { color: var(--ui-head); font-weight: 600; }
 .recent span { color: var(--ui-muted); font-size: var(--text-s); }
-.page-info { margin: 0 5px; color: var(--ui-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* "page 3 of 12", at the bottom of the note whenever the bar is shown. It takes no tap. */
+.main { position: relative; }
+.page-info { position: absolute; z-index: 4; left: 50%; bottom: calc(13px + env(safe-area-inset-bottom)); translate: -50% 0;
+             padding: 5px 13px; border-radius: var(--radius); background: var(--ui-bg); color: var(--ui-muted);
+             box-shadow: 0 3px 13px var(--ui-shadow); font-size: var(--text-s); font-variant-numeric: tabular-nums;
+             white-space: nowrap; pointer-events: none; }
 /* Find in note: the field and its buttons, shown by the search icon or Ctrl+F (.finding). */
 .find { display: none; flex: 0 1 auto; align-items: center; gap: 3px; min-width: 0; }
 .bar.finding .find { display: flex; }
@@ -184,7 +189,7 @@ details[open] > summary::before { transform: rotate(45deg); margin-bottom: 3px; 
 .find-count { flex: none; min-width: 55px; padding: 0 5px; text-align: center; font-size: var(--text-s); color: var(--ui-muted);
               font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* Smaller, the size, larger: one control. */
-.zoom { display: flex; align-items: center; border-radius: var(--radius); background: var(--ui-btn); }
+.zoom { display: flex; align-items: center; justify-self: start; border-radius: var(--radius); background: var(--ui-btn); }
 .zoom .icon-btn:hover, .zoom-value:hover { background: var(--ui-btn-hover); }
 .zoom-value { font: inherit; font-size: var(--text-s); font-variant-numeric: tabular-nums; min-width: 55px; height: var(--btn); padding: 0; border: 0;
               border-radius: var(--radius); background: none; color: var(--ui-ink); cursor: pointer; }
@@ -340,17 +345,13 @@ details[open] > summary::before { transform: rotate(45deg); margin-bottom: 3px; 
   .crumb-root { display: none; }
   .bar { gap: 2px; padding-left: calc(5px + env(safe-area-inset-left)); padding-right: calc(5px + env(safe-area-inset-right)); }
   .bar-sep { margin: 0 2px; }
-  .zoom-value { min-width: 43px; }
-  .page-info { margin: 0 2px; }
   /* The search takes the bar's place. */
   .bar.finding > :not(.find) { display: none; }
   .bar.finding .find { flex: 1; }
   .find input { flex: 1; width: auto; }
 }
 @media (max-width: 480px) {
-  .zoom-value, .bar-sep { display: none; }
-  /* The page number gives its place to the note's name; full screen has the room for both. */
-  .app:not(.reading) .page-info { display: none; }
+  .bar-sep { display: none; }
 }
 /* The narrowest phones: the buttons of the bar keep their height and give some width to the note's name. */
 @media (max-width: 377px) {
@@ -387,8 +388,9 @@ details[open] > summary::before { transform: rotate(45deg); margin-bottom: 3px; 
 @media (max-height: 520px) {
   .bar { padding-top: calc(3px + env(safe-area-inset-top)); padding-bottom: 3px; }
   .icon-btn, .zoom-value, .find input { height: var(--btn); }
+  .page-info { bottom: calc(5px + env(safe-area-inset-bottom)); }
   .bar .icon-btn { width: var(--btn); }
-  .zoom-value, .crumb-root { display: none; }
+  .crumb-root { display: none; }
   .desk { padding-top: 8px; padding-bottom: calc(34px + env(safe-area-inset-bottom)); }
   .sidebar-head { padding-top: 5px; padding-bottom: 5px; }
   .file, .root summary, .dir summary { padding-top: 5px; padding-bottom: 5px; }
@@ -409,6 +411,7 @@ details[open] > summary::before { transform: rotate(45deg); margin-bottom: 3px; 
                      padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); }
 .app.reading.chrome .bar { display: flex; position: fixed; z-index: 4; inset: 0 0 auto 0; box-shadow: 0 8px 34px var(--ui-shadow); }
 .app.reading .bar :is(#mdr-toggle-sidebar, .bar-sep) { display: none; }
+.app.reading:not(.chrome) .page-info { display: none; }
 /* The list of notes over the note (.list): asked for by a tap on the name in that bar. */
 .app.reading.list .sidebar { display: flex; position: fixed; inset: 0 auto 0 0; width: var(--over-w); z-index: 6; border-right: 0;
                              box-shadow: 0 0 0 100vmax var(--ui-scrim), 0 0 34px var(--ui-shadow); }
@@ -458,10 +461,11 @@ details[open] > summary::before { transform: rotate(45deg); margin-bottom: 3px; 
   .copy-btn { display: none !important; }
   html, body { height: auto; background: var(--print-paper, #fbf7ee); print-color-adjust: exact;
                -webkit-print-color-adjust: exact; }
-  .sidebar, .app .bar, .outline, .notice, dialog, .mark-bar { display: none !important; }
+  .sidebar, .app .bar, .outline, .notice, dialog, .mark-bar, .page-info { display: none !important; }
   .app, .main { display: block; height: auto; }
-  .app .main { padding: 0; background: none; }
-  .app .desk { overflow: visible !important; padding: 0; }
+  /* Full screen (always, on a touch screen) leaves nothing of its own on the printed page. */
+  .app .main, .app.reading .main { padding: 0; background: none; }
+  .app .desk { overflow: visible !important; padding: 0; scroll-snap-type: none !important; }
   .app .desk .sheet { box-shadow: none; outline: 0; zoom: 1 !important; width: auto; max-width: none; padding: 0 !important;
                  print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .sheet h1, .sheet h2, .sheet h3, .sheet h4 { break-after: avoid; }

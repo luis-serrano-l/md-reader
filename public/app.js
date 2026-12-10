@@ -666,10 +666,9 @@ function updatePageInfo() {
   const total = sheet.classList.contains('paged') ? sheet.children.length : 0;
   info.hidden = !total;
   if (!total) return;
-  const short = window.matchMedia('(max-width: 760px)').matches;
   const box = desk.getBoundingClientRect();
   const shown = isBook() ? shownPage() + 1 : currentPage(sheet, box.top + box.height / 2);
-  info.textContent = short ? `${shown} / ${total}` : `page ${shown} of ${total}`;
+  info.textContent = `page ${shown} of ${total}`;
 }
 
 function setView(paged) {
@@ -976,6 +975,7 @@ function buildSettingsForm() {
   }
   $('mdr-settings-open').addEventListener('click', () => {
     fillSettingsForm();
+    preparePrint();
     $('mdr-settings').showModal();
   });
   $('mdr-settings-close').addEventListener('click', () => $('mdr-settings').close());
@@ -994,14 +994,24 @@ async function loadSettings() {
 }
 
 // ---------- Print ----------
-// Images load lazily, so the ones not scrolled to yet are fetched before the print dialog opens.
-
-// The printer cuts its own pages, so a note shown in pages view is printed from one sheet.
-
-async function printDoc() {
+// The button sits in the "View, fonts and colours" panel. print() is called in the click
+// itself, with nothing awaited before it: Safari on an iPad drops a print that does not
+// follow the tap at once. So the waiting is done when the panel opens: images load lazily,
+// the ones not scrolled to yet are fetched then, and the button is disabled until they are
+// there. The printer cuts its own pages: "beforeprint" puts a note in pages view on one sheet.
+let printReady = 0;
+function preparePrint() {
+  const button = $('mdr-print');
+  const turn = ++printReady;
+  button.disabled = true;
+  if (!state.current || typeof window.print !== 'function') return;
+  whenImagesLoaded(sheet, 5000).then(() => {
+    if (turn === printReady) button.disabled = false;
+  });
+}
+function printDoc() {
   if (!state.current) return;
-  if (sheet.classList.contains('paged')) await layout({ paged: false, keepPlace: true });
-  await whenImagesLoaded(sheet, 5000);
+  $('mdr-settings').close();
   window.print();
 }
 $('mdr-print').addEventListener('click', printDoc);
@@ -1009,10 +1019,15 @@ window.addEventListener('beforeprint', () => {
   clearFindMarks();
   hideMarkBar();
   clearMarkPaint(); // highlights are not printed
-  // Reached without the button (Ctrl+P, the browser's menu): the sheet is rebuilt at once.
+  // The sheet is rebuilt at once: nothing can be waited for here.
   if (sheet.classList.contains('paged')) {
     const place = readingPlace();
+    // The pictures already loaded go into the new sheet: one made now would have to load
+    // again (or get its address, in a private repository), and the print does not wait.
+    const loaded = [...sheet.querySelectorAll('img')];
     showContinuous();
+    const fresh = [...sheet.querySelectorAll('img')];
+    if (fresh.length === loaded.length) fresh.forEach((img, i) => img.replaceWith(loaded[i]));
     showPlace(place);
   }
   for (const img of sheet.querySelectorAll('img')) img.loading = 'eager';

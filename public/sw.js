@@ -1,7 +1,7 @@
 // Service worker of the hosted version (never registered by the local versions). It does three
 // things: keeps the app itself for offline use, keeps the notes and images already opened, and
 // fetches the images of private repositories with the saved token.
-const SHELL = 'mdr-shell-v1';
+const SHELL = 'mdr-shell-v2';
 const NOTES = 'mdr-notes-v1';
 const PRIVATE = 'mdr-private'; // holds the GitHub token; see web-backend.js
 const API = 'https://api.github.com';

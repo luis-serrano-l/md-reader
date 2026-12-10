@@ -118,9 +118,9 @@ same way, through its API; nothing is cloned and `git` is not needed.
 | Panel, left edge of the bar | Show or hide the list of notes |
 | Clock, after the note's name | Recent notes: the notes opened before this one, the latest first, to go back to one. Kept on this device |
 | Magnifying glass, or `Ctrl+F` | Find in note: a field for the text to look for. Every match is highlighted; `Enter` goes to the next, `Shift+Enter` to the previous, `Esc` closes. In a browser, `Ctrl+F` once more from the field gives the browser's own search |
-| − 100% + | Zoom the note, in full screen too (`Ctrl` with `+`, `-` or `0` in the desktop app) |
-| Printer | Print the note, or save it as a PDF from the print dialog |
-| Sliders | View (continuous or pages), fonts and colours. In pages view `Page Up` / `Page Down` move one page |
+| Sliders | View (continuous or pages), zoom, fonts and colours, and printing. In pages view `Page Up` / `Page Down` move one page, and "page 3 of 12" is shown at the bottom of the note |
+| − 100% + in that panel | Zoom the note, in full screen too (`Ctrl` with `+`, `-` or `0` in the desktop app, panel open or not) |
+| Print in that panel | Print the note, or save it as a PDF from the print dialog. The button waits for the note's images |
 | Four corners, or `F` | Full screen on or off (`Esc` also leaves; `F11` too in the desktop app). Not on a touch screen, where an open note is always in full screen |
 | Two sheets, top right of a code block | Copy the code (not printed) |
 | Panel, right edge of the bar | Show or hide the right panel, which lists the sections of the note or its highlights (two tabs). Below 1387px of width it lies over the note |
@@ -129,7 +129,7 @@ same way, through its API; nothing is cloned and `git` is not needed.
 ### Reading full screen
 
 Full screen shows the note and nothing else. A tap or a click on the note shows the top bar
-over it (to print, change the view or leave) and again hides it. The name of the note in the
+over it (to search, change the view or leave) and again hides it. The name of the note in the
 bar is a button: it brings the list of notes, to open another without leaving full screen. The
 panel button at the right edge of the bar brings the sections and the highlights over the note;
 choosing one goes there and puts the panel and the bar away.

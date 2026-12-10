@@ -201,6 +201,11 @@ file busy".
   scroll snap. `readingPlace()`, `showPlace()`, `turnPage()`, `updateSpy()` and
   `updatePageInfo()` each have a book branch; a new helper that scrolls needs one too.
   `.app.reading` rules name every `no-sidebar`/`no-outline` combination to win over them.
+- Zoom and print are in the settings dialog (`#mdr-settings`), not in the bar. `printDoc()`
+  calls `window.print()` in the click itself, with no `await` before it (Safari on an iPad
+  drops a print that does not follow the tap at once); the waiting for images is done by
+  `preparePrint()` when the dialog opens, and `beforeprint` rebuilds a paged note as one sheet.
+  The page number (`#mdr-page-info`) lies at the bottom of `.main` and shows when the bar does.
 - Copy buttons of code blocks (`addCopyButtons()` in `app.js`) are added to the note's DOM, never
   to the rendered HTML, and before `paginate()`: the button floats, so it changes where the
   first lines of code break. Print hides them.

@@ -32,7 +32,6 @@
         <button type="button" class="icon-btn" id="mdr-recent" data-icon="history" popovertarget="mdr-recent-list" title="Recent notes" aria-label="Recent notes" aria-expanded="false" disabled></button>
         <nav class="recent" id="mdr-recent-list" popover aria-label="Recent notes"></nav>
         <span class="bar-gap" aria-hidden="true"></span>
-        <span class="page-info" id="mdr-page-info" hidden></span>
         <search class="find" id="mdr-find-box">
           <input type="search" id="mdr-find-input" placeholder="Find in note" aria-label="Find in note" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
           <span class="find-count" id="mdr-find-count" role="status"></span>
@@ -41,13 +40,6 @@
           <button type="button" class="icon-btn" id="mdr-find-close" data-icon="close" title="Close the search (Esc)" aria-label="Close the search"></button>
         </search>
         <button type="button" class="icon-btn" id="mdr-find" data-icon="search" title="Find in note (Ctrl+F)" aria-label="Find in note" aria-pressed="false"></button>
-        <div class="zoom" role="group" aria-label="Zoom">
-          <button type="button" class="icon-btn" id="mdr-zoom-out" data-icon="minus" title="Smaller" aria-label="Smaller"></button>
-          <button type="button" class="zoom-value" id="mdr-zoom-reset" title="Back to 100%">100%</button>
-          <button type="button" class="icon-btn" id="mdr-zoom-in" data-icon="plus" title="Larger" aria-label="Larger"></button>
-        </div>
-        <span class="bar-sep" aria-hidden="true"></span>
-        <button type="button" class="icon-btn" id="mdr-print" data-icon="printer" title="Print or save as PDF" aria-label="Print"></button>
         <button type="button" class="icon-btn" id="mdr-settings-open" data-icon="sliders" title="View, fonts and colours" aria-label="View, fonts and colours"></button>
         <button type="button" class="icon-btn" id="mdr-fullscreen" data-icon="expand" title="Full screen on or off (F). Esc also leaves." aria-label="Full screen" aria-pressed="false"></button>
         <span class="bar-sep" aria-hidden="true"></span>
@@ -57,6 +49,7 @@
         <article class="sheet" id="mdr-sheet" hidden></article>
         <div class="notice" id="mdr-notice"></div>
       </div>
+      <span class="page-info" id="mdr-page-info" hidden></span>
     </div>
 
     <aside class="outline" id="mdr-outline" aria-label="Sections and highlights">
@@ -148,6 +141,12 @@
           <button type="button" id="mdr-view-continuous" aria-pressed="true">Continuous</button>
           <button type="button" id="mdr-view-pages" aria-pressed="false">Pages</button>
         </div>
+        <span id="mdr-zoom-label">Zoom</span>
+        <div class="zoom" role="group" aria-labelledby="mdr-zoom-label">
+          <button type="button" class="icon-btn" id="mdr-zoom-out" data-icon="minus" title="Smaller" aria-label="Smaller"></button>
+          <button type="button" class="zoom-value" id="mdr-zoom-reset" title="Back to 100%">100%</button>
+          <button type="button" class="icon-btn" id="mdr-zoom-in" data-icon="plus" title="Larger" aria-label="Larger"></button>
+        </div>
         <label for="mdr-set-preset">Look</label>
         <select id="mdr-set-preset"></select>
       </div>
@@ -187,6 +186,7 @@
       <div class="settings-grid" id="mdr-set-colors"></div>
       <p class="picker-error" id="mdr-settings-error" role="alert"></p>
       <div class="picker-actions">
+        <button type="button" class="btn" id="mdr-print" title="Print the note, or save it as a PDF from the print dialog" disabled>Print</button>
         <span class="picker-count"></span>
         <button type="button" class="btn" id="mdr-settings-reset">Back to the study look</button>
         <button type="button" class="btn primary" id="mdr-settings-close">Done</button>
