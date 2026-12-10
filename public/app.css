@@ -241,10 +241,12 @@ details[open] > summary::before { transform: rotate(45deg); margin-bottom: 3px; 
 
 /* Highlights. In the list: a bar of its colour, the text (three lines of it), the comment. */
 .marks:not([hidden]) { display: flex; flex-direction: column; gap: 3px; }
-.mark-row { position: relative; display: flex; flex-direction: column; border-radius: var(--radius-s); }
+/* The coloured line is the row's own, so it also runs beside the buttons under the text. */
+.mark-row { position: relative; display: flex; flex-direction: column; border-left: 3px solid var(--mark, var(--ui-line));
+            border-radius: 0 var(--radius-s) var(--radius-s) 0; }
 .mark-row:hover, .mark-row:focus-within { background: var(--ui-bg-2); }
 .mark-open { flex: 1; min-width: 0; display: grid; gap: 3px; text-align: left; font: inherit; font-size: var(--text-s);
-             line-height: var(--tight); padding: 5px 3px 5px 8px; border: 0; border-left: 3px solid var(--mark, var(--ui-line));
+             line-height: var(--tight); padding: 5px 3px 5px 8px; border: 0;
              border-radius: 0 var(--radius-s) var(--radius-s) 0; background: none; color: var(--ui-ink); cursor: pointer; }
 .mark-open:disabled { cursor: default; }
 .mark-quote { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden;
@@ -397,7 +399,9 @@ details[open] > summary::before { transform: rotate(45deg); margin-bottom: 3px; 
 @media (hover: none) {
   .root-actions { visibility: visible; background: none; }
   .recent-remove { opacity: 1; }
-  .mark-actions { position: static; align-self: flex-end; background: none; opacity: 1; }
+  /* Under the text and close to it, so that they are seen to belong to it. */
+  .mark-actions { position: static; align-self: flex-end; margin-top: -8px; background: none; opacity: 1; }
+  .marks:not([hidden]) { gap: 8px; }
 }
 @media (pointer: coarse) {
   .icon-btn, .zoom-value { width: var(--tap); height: var(--tap); }
@@ -413,7 +417,7 @@ details[open] > summary::before { transform: rotate(45deg); margin-bottom: 3px; 
   .root-actions .icon-btn { width: var(--btn); height: var(--btn); }
   .outline a { padding-top: 8px; padding-bottom: 8px; }
   .outline-tabs button { min-height: var(--btn); }
-  .mark-open { padding-top: 8px; padding-bottom: 8px; }
+  .mark-open { padding-top: 8px; padding-bottom: 5px; }
   .mark-actions .icon-btn { width: var(--btn); height: var(--btn); }
   .mark-dot { width: 27px; height: 27px; }
   .mark-dots { gap: 13px; padding: 0 8px; }

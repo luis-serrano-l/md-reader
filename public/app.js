@@ -1782,6 +1782,7 @@ function renderMarks() {
       remove.setAttribute('aria-label', 'Remove this highlight');
       const row = el('div', { className: lost ? 'mark-row lost' : 'mark-row' }, [open, el('span', { className: 'mark-actions' }, [edit, remove])]);
       row.dataset.id = mark.id;
+      row.dataset.color = mark.color; // the line along its left edge
       return row;
     }),
   );
