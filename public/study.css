@@ -181,3 +181,14 @@
    after the comma are for a browser whose highlights do not read the sheet's variables. */
 ::highlight(mdr-find) { background-color: var(--find, #f7dc6f); color: var(--find-ink, #1c1b18); }
 ::highlight(mdr-find-current) { background-color: var(--find-current, #f59a23); color: var(--find-ink, #1c1b18); }
+/* Highlights: passages the reader marked, painted the same way, on screen only: a
+   printed note has none. Their colours are the shell's (app.css), since the list beside the
+   note shows them too. */
+@media screen {
+  ::highlight(mdr-mark-yellow) { background-color: var(--mark-yellow, #fbe47c); color: var(--mark-ink, #1c1b18); }
+  ::highlight(mdr-mark-green) { background-color: var(--mark-green, #b4e3a8); color: var(--mark-ink, #1c1b18); }
+  ::highlight(mdr-mark-pink) { background-color: var(--mark-pink, #f8b9cd); color: var(--mark-ink, #1c1b18); }
+  ::highlight(mdr-mark-blue) { background-color: var(--mark-blue, #addaf7); color: var(--mark-ink, #1c1b18); }
+  /* The one just chosen in the list, for a moment. */
+  ::highlight(mdr-mark-shown) { text-decoration: underline 2px; }
+}

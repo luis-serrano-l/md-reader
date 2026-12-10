@@ -112,6 +112,20 @@ file busy".
   registered and are emptied and filled (`clear()`, `add()`): WebKitGTK does not paint again
   when one is removed from `CSS.highlights`. A layout makes new text nodes:
   `layout()` searches again, and code that rebuilds the sheet outside it must too.
+- `public/highlights.js`: highlights. Pure, tested in `test/highlights.test.js`. A highlight is
+  kept as its text, 32 characters before and after, and a position (`anchor`), never as nodes
+  or offsets: `resolve` finds it again in the note's text with all white space left out, so a
+  page cut or a new layout does not lose it. `app.js` ("Highlights") keeps one list for each
+  note in `localStorage` (`mdr:marks:<source>:<path>`, this device only, both versions;
+  `removeRoot` deletes a source's) and paints with one registered `Highlight` for each colour
+  (`mdr-mark-<colour>`, below the find marks; `@media screen` in `study.css`, so nothing is
+  printed). `applyMarks()` runs in `layout()`: code that rebuilds the sheet outside it must
+  call it too. The bar (`#mdr-mark-bar`, `popover="manual"`, placed by `app.js`) is for a
+  selection or for the highlight that was clicked (`markAt`: a highlight is no element, so
+  the click is compared with the rectangles of its ranges). The right panel has two tabs,
+  Sections (`#mdr-sections`, the outline) and Highlights (`#mdr-marks`); a highlight whose
+  text is gone stays in the list as "not found". The colours are `--mark-*` on `:root` in
+  `app.css`, because the shell shows them too.
 - `public/recent.js`: recent notes. `visit`, `without` and `clean`, pure, tested in
   `test/recent.test.js`. `app.js` ("Recent notes") keeps the list in `localStorage`
   (`mdr:recent`, this device only, in both versions) and shows it in a native popover under

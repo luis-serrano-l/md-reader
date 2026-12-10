@@ -123,7 +123,8 @@ same way, through its API; nothing is cloned and `git` is not needed.
 | Sliders | View (continuous or pages), fonts and colours. In pages view `Page Up` / `Page Down` move one page |
 | Four corners, or `F` | Full screen on or off (`Esc` also leaves; `F11` too in the desktop app) |
 | Two sheets, top right of a code block | Copy the code (not printed) |
-| Panel, right edge of the bar | Show or hide the outline. Below 1387px of width it lies over the note |
+| Panel, right edge of the bar | Show or hide the right panel, which lists the sections of the note or its highlights (two tabs). Below 1387px of width it lies over the note |
+| Select text in the note | Highlight it: a small bar at the selection offers four colours and a comment; `H` highlights in the colour used last. A click on a highlight brings the bar back, to change its colour, comment on it or remove it. The Highlights tab of the right panel lists them and goes to the one chosen. Kept on this device, never written to the note, not printed; removing a source deletes the highlights of its notes |
 
 ### Reading full screen
 
@@ -222,6 +223,7 @@ remembered, and switching keeps the place being read.
 | `public/` | Front end: plain HTML, CSS and JavaScript, no build step |
 | `public/render.js` | Markdown to HTML, in the page |
 | `public/pages.js` | Pages view: cuts the rendered note into Letter pages |
+| `public/highlights.js` | Highlights: finds a marked passage again in the text of the note |
 | `public/icons.js` | The icons of the buttons, drawn as SVG |
 | `public/settings.js` | Fonts and colours: the looks, the font lists, checking of stored values |
 | `public/backend.js` | The one place that talks to the desktop app or to GitHub |

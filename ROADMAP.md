@@ -32,6 +32,8 @@ desktop program, not a second back end.
 
 ## Not tried yet
 
+- Highlights in the desktop app's window (WebKitGTK) and on a real iPhone or iPad: tried in
+  Chrome only, at desktop size and with a phone's size and touch emulated.
 - Submodules against GitHub itself (tried in Chrome against a made-up GitHub, and in the
   tests), and a private submodule with a real token.
 - A private repository with a real token, in the desktop app. Its images, which the page

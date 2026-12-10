@@ -7,6 +7,7 @@ import { icon, setIcon, fillIcons } from './icons.js';
 import { isRef } from './github-url.js';
 import { findMatches } from './find.js';
 import { clean, visit, without } from './recent.js';
+import { COLORS as MARK_COLORS, flatten, anchor, resolve as resolveMark, clean as cleanMarks, add as addMark, update as updateMark, remove as removeMark } from './highlights.js';
 import { PRESETS, FONTS, SIZE, MARGINS, LEADING, COLORS, DEFAULTS, normalize, variables, shownColor, shownLeading } from './settings.js';
 
 const render = createRenderer({
@@ -24,6 +25,7 @@ const desk = $('mdr-desk');
 const sheet = $('mdr-sheet');
 const notice = $('mdr-notice');
 const outline = $('mdr-outline');
+const sections = $('mdr-sections');
 const crumb = $('mdr-crumb');
 // Below these widths a panel lies over the note instead of beside it (see app.css): the list
 // of notes on a tablet held upright or a phone, the outline already on a tablet on its side.
@@ -54,6 +56,22 @@ const store = {
       localStorage.setItem(`mdr:${key}`, JSON.stringify(value));
     } catch {
       /* storage unavailable: the app works without it */
+    }
+  },
+  remove(key) {
+    try {
+      localStorage.removeItem(`mdr:${key}`);
+    } catch {
+      /* nothing was kept */
+    }
+  },
+  // Every key that starts with `prefix`.
+  removeAll(prefix) {
+    try {
+      const keys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i));
+      for (const key of keys) if (key.startsWith(`mdr:${prefix}`)) localStorage.removeItem(key);
+    } catch {
+      /* nothing was kept */
     }
   },
 };
@@ -297,6 +315,7 @@ async function removeRoot(root) {
     history.replaceState(null, '', location.pathname);
   }
   setRecent(without(state.recent, root.id));
+  store.removeAll(`marks:${root.id}:`); // the highlights of its notes
   await loadRoots();
   if (!state.current) showWelcome();
 }
@@ -353,7 +372,8 @@ function closeDoc() {
   sheet.replaceChildren();
   sheet.classList.remove('paged');
   updatePageInfo();
-  outline.replaceChildren();
+  sections.replaceChildren();
+  applyMarks();
   crumb.replaceChildren();
   document.title = 'md-reader';
   markActive();
@@ -599,7 +619,8 @@ function layout({ paged = state.paged, keepPlace = false, place, after } = {}) {
     else showContinuous();
     if (at !== undefined) showPlace(at);
     after?.();
-    if (find.open) runFind({ keep: true }); // the note's text is new nodes
+    applyMarks(); // the note's text is new nodes
+    if (find.open) runFind({ keep: true });
     lastWidth = sheet.getBoundingClientRect().width;
     updateSpy();
     updatePageInfo();
@@ -708,13 +729,12 @@ document.addEventListener('keydown', (event) => {
 
 function renderOutline(toc) {
   const items = toc.filter((h) => h.level <= 3);
-  outline.replaceChildren();
+  sections.replaceChildren();
   state.headings = [];
-  if (items.length < 2) return;
-  outline.append(el('div', { className: 'outline-title', textContent: 'Outline' }));
+  if (items.length < 2) return void sections.append(el('p', { className: 'outline-empty', textContent: 'This note has no sections.' }));
   for (const h of items) {
     const link = el('a', { href: `#${h.id}`, className: `lvl-${h.level}`, textContent: h.text });
-    outline.append(link);
+    sections.append(link);
     const target = document.getElementById(h.id);
     if (target) state.headings.push({ target, link });
   }
@@ -733,7 +753,7 @@ function updateSpy() {
     else break;
   }
   for (const h of state.headings) h.link.classList.toggle('current', h === current);
-  if (!outline.matches(':hover')) current.link.scrollIntoView({ block: 'nearest' });
+  if (!sections.hidden && !outline.matches(':hover')) current.link.scrollIntoView({ block: 'nearest' });
 }
 
 let scrollTimer = null;
@@ -966,6 +986,8 @@ async function printDoc() {
 $('mdr-print').addEventListener('click', printDoc);
 window.addEventListener('beforeprint', () => {
   clearFindMarks();
+  hideMarkBar();
+  clearMarkPaint(); // highlights are not printed
   // Reached without the button (Ctrl+P, the browser's menu): the sheet is rebuilt at once.
   if (sheet.classList.contains('paged')) {
     const place = readingPlace();
@@ -976,7 +998,10 @@ window.addEventListener('beforeprint', () => {
 });
 window.addEventListener('afterprint', () => {
   if (state.paged && !sheet.classList.contains('paged')) relayout();
-  else if (find.open) runFind({ keep: true });
+  else {
+    applyMarks();
+    if (find.open) runFind({ keep: true });
+  }
 });
 
 // ---------- Find in note ----------
@@ -995,7 +1020,8 @@ const find = { open: false, ranges: [], current: -1 };
 // highlight's own ranges change, but not when a highlight is taken out of the registry.
 const marks = canHighlight ? { all: new Highlight(), current: new Highlight() } : null;
 if (marks) {
-  marks.current.priority = 1;
+  marks.all.priority = 2; // over the reader's highlights ("Highlights" below)
+  marks.current.priority = 3;
   CSS.highlights.set('mdr-find', marks.all);
   CSS.highlights.set('mdr-find-current', marks.current);
 }
@@ -1120,6 +1146,402 @@ findInput.addEventListener('keydown', (event) => {
   }
 });
 
+// ---------- Highlights ----------
+// Passages the reader marked in the note, in one of a few colours, each with a comment if
+// wanted. Kept on this device, one list for each note (`mdr:marks:<source>:<path>`); the note
+// itself is never changed. They are painted like the matches of the search: ranges over the
+// text, found again after every layout (highlights.js). A small bar at a selection makes one
+// (so does the key H, in the colour used last); the same bar at a highlight changes it. The
+// right panel lists them ("Highlights").
+const markBar = $('mdr-mark-bar');
+const markTools = $('mdr-mark-tools');
+const markDots = $('mdr-mark-dots');
+const markNote = $('mdr-mark-note');
+const markText = $('mdr-mark-text');
+const marksPanel = $('mdr-marks');
+// Below the matches of the search, which are painted over them.
+const paints = canHighlight
+  ? Object.fromEntries(MARK_COLORS.map((color) => {
+    const paint = new Highlight();
+    CSS.highlights.set(`mdr-mark-${color}`, paint);
+    return [color, paint];
+  }))
+  : null;
+const shownPaint = canHighlight ? new Highlight() : null; // the one chosen in the list, for a moment
+if (shownPaint) {
+  shownPaint.priority = 1;
+  CSS.highlights.set('mdr-mark-shown', shownPaint);
+}
+// `list`: the highlights of the open note, as stored under `key`. `shown`: the same in reading
+// order, each with its ranges in the note as it is laid out now (none: its text is gone).
+// The bar is for a selection (`pending`, what would be kept of it) or a highlight (`target`).
+const noted = { key: null, list: [], shown: [], pending: null, target: null };
+const marksKey = (root, path) => `marks:${root}:${path}`;
+const markBarOpen = () => markBar.matches(':popover-open');
+function lastMarkColor() {
+  const color = store.get('mark-color', null);
+  return MARK_COLORS.includes(color) ? color : MARK_COLORS[0];
+}
+
+for (const color of MARK_COLORS) {
+  const dot = el('button', { type: 'button', className: 'mark-dot', title: `Highlight in ${color}` });
+  dot.dataset.color = color;
+  dot.setAttribute('aria-label', `Highlight in ${color}`);
+  dot.setAttribute('aria-pressed', 'false');
+  markDots.append(dot);
+}
+
+// The text nodes of the note in reading order. The header row that pages view repeats on the
+// next page is not text of the note.
+function noteTextNodes() {
+  const walker = document.createTreeWalker(sheet, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (!node.parentElement.closest('thead.repeated, .copy-btn')) nodes.push(node);
+  }
+  return nodes;
+}
+
+function clearMarkPaint() {
+  for (const paint of Object.values(paints ?? {})) paint.clear();
+  shownPaint?.clear();
+}
+
+// Finds every highlight of the open note in the text as it is laid out now, paints them and
+// fills the list. Run after each layout: the note's text is new nodes then.
+function applyMarks() {
+  const key = state.current ? marksKey(state.current.root, state.current.path) : null;
+  if (key !== noted.key) {
+    noted.key = key;
+    noted.list = key ? cleanMarks(store.get(key, [])) : [];
+    hideMarkBar();
+  } else if (markNote.hidden) hideMarkBar(); // a comment being written stays
+  clearMarkPaint();
+  const nodes = noted.list.length ? noteTextNodes() : [];
+  const flat = flatten(nodes.map((node) => node.data));
+  noted.shown = noted.list
+    .map((mark) => {
+      const found = resolveMark(flat, mark);
+      const ranges = (found?.pieces ?? []).map((piece) => {
+        const range = new Range();
+        range.setStart(nodes[piece.node], piece.start);
+        range.setEnd(nodes[piece.node], piece.end);
+        paints?.[mark.color].add(range);
+        return range;
+      });
+      return { mark, ranges, at: found ? found.at : Infinity };
+    })
+    .sort((a, b) => (a.at === b.at ? 0 : a.at < b.at ? -1 : 1));
+  renderMarks();
+}
+
+function setMarks(list) {
+  noted.list = list;
+  if (list.length) store.set(noted.key, list);
+  else store.remove(noted.key);
+  applyMarks();
+}
+
+// What would be kept of the selection, and where it is on screen. null: nothing is selected,
+// or not only text of the note.
+function selectedMark() {
+  const selection = window.getSelection();
+  if (!state.current || !selection.rangeCount || selection.isCollapsed) return null;
+  const range = selection.getRangeAt(0);
+  if (!sheet.contains(range.commonAncestorContainer)) return null;
+  const nodes = noteTextNodes();
+  const first = nodes.findIndex((node) => range.comparePoint(node, node.length) >= 0);
+  let last = nodes.length - 1;
+  while (last >= 0 && range.comparePoint(nodes[last], 0) > 0) last -= 1;
+  if (first < 0 || last < first) return null;
+  // A node begins a block when it is in another one than the node before it.
+  const blocks = nodes.map((node) => node.parentElement.closest(FIND_BLOCKS));
+  const where = anchor(
+    flatten(nodes.map((node) => node.data), blocks.map((block, index) => block !== blocks[index - 1])),
+    { node: first, offset: nodes[first] === range.startContainer ? range.startOffset : 0 },
+    { node: last, offset: nodes[last] === range.endContainer ? range.endOffset : nodes[last].length },
+  );
+  if (!where) return null;
+  // The bar goes above the first line with a mouse, below the last one under a finger.
+  const lines = [...range.getClientRects()].filter((box) => box.width > 0 && box.height > 0);
+  const whole = range.getBoundingClientRect();
+  const line = (isTouch() ? lines.at(-1) : lines[0]) ?? whole;
+  return { where, spot: { top: whole.top, bottom: whole.bottom, left: line.left, width: line.width } };
+}
+
+// Shows the bar at `spot` ({ top, bottom, left, width } in the window), inside the window.
+function placeMarkBar(spot) {
+  if (!markBarOpen()) markBar.showPopover();
+  noted.spot = spot;
+  const width = markBar.offsetWidth;
+  const height = markBar.offsetHeight;
+  const gap = isTouch() ? 27 : 8; // under a finger: clear of the handles of the selection
+  const above = spot.top - height - gap;
+  const below = spot.bottom + gap;
+  let top = isTouch() ? below : above;
+  if (top < 8) top = below;
+  if (top + height > window.innerHeight - 8) top = above;
+  markBar.style.top = `${Math.max(8, Math.min(top, window.innerHeight - height - 8))}px`;
+  markBar.style.left = `${Math.max(8, Math.min(spot.left + spot.width / 2 - width / 2, window.innerWidth - width - 8))}px`;
+}
+
+function hideMarkBar() {
+  noted.pending = null;
+  noted.target = null;
+  markNote.hidden = true;
+  markTools.hidden = false;
+  if (markBarOpen()) markBar.hidePopover();
+}
+
+// The colours and the buttons, for the highlight `id` or (without one) for the selection.
+function showMarkTools(id, spot) {
+  const mark = noted.list.find((m) => m.id === id);
+  noted.target = mark ? id : null;
+  markNote.hidden = true;
+  markTools.hidden = false;
+  for (const dot of markDots.children) dot.setAttribute('aria-pressed', String(dot.dataset.color === mark?.color));
+  $('mdr-mark-remove').hidden = !mark;
+  placeMarkBar(spot);
+}
+
+// The field for the comment of a highlight, in place of the buttons.
+function editMarkComment(id, spot) {
+  const mark = noted.list.find((m) => m.id === id);
+  if (!mark) return;
+  noted.target = id;
+  noted.pending = null;
+  markTools.hidden = true;
+  markNote.hidden = false;
+  markText.value = mark.comment;
+  placeMarkBar(spot);
+  markText.focus();
+}
+
+// The selection changed: the bar comes to it, or goes with it.
+function offerMark() {
+  if (!paints || noted.target || !markNote.hidden) return;
+  const selected = selectedMark();
+  const onScreen = selected && selected.spot.bottom > 0 && selected.spot.top < window.innerHeight;
+  if (!onScreen) {
+    if (noted.pending) hideMarkBar();
+    return;
+  }
+  noted.pending = selected.where;
+  showMarkTools(null, selected.spot);
+}
+let offerTimer = null;
+function offerMarkSoon(wait = 250) {
+  clearTimeout(offerTimer);
+  offerTimer = setTimeout(offerMark, wait);
+}
+// While the mouse is still selecting, the bar waits.
+let selecting = false;
+desk.addEventListener('pointerdown', () => { selecting = true; });
+for (const name of ['pointerup', 'pointercancel']) {
+  window.addEventListener(name, () => {
+    if (!selecting) return;
+    selecting = false;
+    offerMarkSoon(50);
+  });
+}
+document.addEventListener('selectionchange', () => {
+  if (!selecting) offerMarkSoon();
+});
+// The note moves under the bar: it goes, and comes back to a selection that is still there.
+function markBarAway() {
+  if (!markBarOpen() || !markNote.hidden) return;
+  hideMarkBar();
+  offerMarkSoon();
+}
+desk.addEventListener('scroll', markBarAway, { passive: true });
+window.addEventListener('resize', markBarAway);
+// A press anywhere else puts away the bar of a highlight. The one of a selection goes with the
+// selection; a comment being written stays until it is saved or cancelled.
+document.addEventListener('pointerdown', (event) => {
+  if (markBarOpen() && noted.target && markNote.hidden && !markBar.contains(event.target)) hideMarkBar();
+}, true);
+
+// Highlights the selection (the one the bar is for). Returns the id of the highlight.
+function markSelection(color) {
+  const where = noted.pending ?? selectedMark()?.where;
+  if (!paints || !where) return null;
+  const id = window.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+  const made = addMark(noted.list, where, color, id);
+  if (!made.id) {
+    ask('No more highlights', 'This note has as many highlights as it can take. Remove one to add another.');
+    return null;
+  }
+  store.set('mark-color', color);
+  window.getSelection().removeAllRanges();
+  hideMarkBar();
+  setMarks(made.list);
+  return made.id;
+}
+
+// A press on the bar must not take the selection away before the click arrives.
+markBar.addEventListener('mousedown', (event) => {
+  if (!event.target.closest('textarea')) event.preventDefault();
+});
+markTools.addEventListener('click', (event) => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  const { target: id, spot } = noted;
+  if (button.classList.contains('mark-dot')) {
+    const color = button.dataset.color;
+    if (!id) return void markSelection(color);
+    store.set('mark-color', color);
+    setMarks(updateMark(noted.list, id, { color }));
+    showMarkTools(id, spot); // stays, to try another colour
+  } else if (button.id === 'mdr-mark-comment') {
+    const made = id ?? markSelection(lastMarkColor());
+    if (made) editMarkComment(made, spot);
+  } else if (button.id === 'mdr-mark-remove' && id) {
+    hideMarkBar();
+    setMarks(removeMark(noted.list, id));
+  }
+});
+markNote.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const id = noted.target;
+  const comment = markText.value;
+  hideMarkBar();
+  setMarks(updateMark(noted.list, id, { comment }));
+});
+$('mdr-mark-cancel').addEventListener('click', hideMarkBar);
+markText.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    hideMarkBar();
+  } else if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+    event.preventDefault();
+    markNote.requestSubmit();
+  }
+});
+
+// A click on a highlight shows its bar. A highlight is no element, so the place of the click is
+// compared with where its text is; of two that overlap there, the shorter one.
+function markAt(x, y) {
+  let hit = null;
+  for (const entry of noted.shown) {
+    for (const range of entry.ranges) {
+      for (const box of range.getClientRects()) {
+        if (x < box.left || x > box.right || y < box.top || y > box.bottom) continue;
+        if (!hit || entry.mark.quote.length < hit.entry.mark.quote.length) hit = { entry, box };
+      }
+    }
+  }
+  return hit;
+}
+sheet.addEventListener('click', (event) => {
+  if (event.button !== 0 || event.defaultPrevented || !noted.shown.length) return;
+  if (event.target.closest('a, button, input, summary') || !window.getSelection().isCollapsed) return;
+  if (isBook() && !app.classList.contains('chrome')) {
+    // The strips along the sides turn the page (see the taps on the note, below).
+    const box = desk.getBoundingClientRect();
+    const x = (event.clientX - box.left) / box.width;
+    if (x < EDGE || x > 1 - EDGE) return;
+  }
+  const hit = markAt(event.clientX, event.clientY);
+  if (!hit) return;
+  event.preventDefault(); // not a tap on the note
+  showMarkTools(hit.entry.mark.id, hit.box);
+});
+
+// Brings a highlight on screen and underlines it for a moment.
+let shownTimer = null;
+function showMark(entry) {
+  const range = entry.ranges[0];
+  if (!range) return;
+  if (isBook()) showPageOf(range.startContainer.parentElement);
+  else {
+    const spot = range.getBoundingClientRect();
+    const box = desk.getBoundingClientRect();
+    desk.scrollTop += spot.top + spot.height / 2 - (box.top + box.height / 2);
+  }
+  if (!shownPaint) return;
+  shownPaint.clear();
+  for (const part of entry.ranges) shownPaint.add(part);
+  clearTimeout(shownTimer);
+  shownTimer = setTimeout(() => shownPaint.clear(), 1600);
+}
+
+// The list in the right panel, in reading order; those whose text is gone come last.
+function renderMarks() {
+  const count = noted.list.length;
+  tabs.marks.tab.textContent = count ? `Highlights (${count})` : 'Highlights';
+  if (!state.current) return marksPanel.replaceChildren();
+  if (!count) {
+    const text = paints
+      ? 'Select text in the note and choose a colour, or press H. Highlights stay on this device.'
+      : 'This browser cannot show highlights.';
+    return marksPanel.replaceChildren(el('p', { className: 'outline-empty', textContent: text }));
+  }
+  marksPanel.replaceChildren(
+    ...noted.shown.map(({ mark, ranges }) => {
+      const lost = !ranges.length;
+      const quote = mark.quote.length > 300 ? `${mark.quote.slice(0, 300)}…` : mark.quote;
+      const open = el('button', { type: 'button', className: 'mark-open', disabled: lost }, [
+        el('span', { className: 'mark-quote', textContent: quote }),
+        ...(lost ? [el('span', { className: 'mark-lost', textContent: 'Not found in the note' })] : []),
+        ...(mark.comment ? [el('span', { className: 'mark-comment', textContent: mark.comment })] : []),
+      ]);
+      open.dataset.color = mark.color;
+      const edit = el('button', { type: 'button', className: 'icon-btn mark-edit', title: 'Comment' }, [icon('comment')]);
+      edit.setAttribute('aria-label', 'Comment on this highlight');
+      const remove = el('button', { type: 'button', className: 'icon-btn mark-remove', title: 'Remove the highlight' }, [icon('trash')]);
+      remove.setAttribute('aria-label', 'Remove this highlight');
+      const row = el('div', { className: lost ? 'mark-row lost' : 'mark-row' }, [open, el('span', { className: 'mark-actions' }, [edit, remove])]);
+      row.dataset.id = mark.id;
+      return row;
+    }),
+  );
+}
+marksPanel.addEventListener('click', (event) => {
+  const button = event.target.closest('button');
+  const id = button?.closest('.mark-row')?.dataset.id;
+  if (!id) return;
+  if (button.classList.contains('mark-edit')) return editMarkComment(id, button.getBoundingClientRect());
+  if (button.classList.contains('mark-remove')) {
+    // The keyboard stays on the list: the row that took this one's place.
+    const index = [...marksPanel.children].indexOf(button.closest('.mark-row'));
+    setMarks(removeMark(noted.list, id));
+    marksPanel.children[Math.min(index, marksPanel.children.length - 1)]?.querySelector('.mark-remove')?.focus();
+    return;
+  }
+  const entry = noted.shown.find((e) => e.mark.id === id);
+  if (!entry) return;
+  // On a touch screen the panel over the note has done its work.
+  if (outlineOverlays() && isTouch()) showPanel('outline', false);
+  showMark(entry);
+});
+
+// The right panel lists the sections of the note or its highlights.
+const tabs = {
+  sections: { tab: $('mdr-tab-sections'), panel: sections },
+  marks: { tab: $('mdr-tab-marks'), panel: marksPanel },
+};
+function showTab(name) {
+  for (const [key, { tab, panel }] of Object.entries(tabs)) {
+    tab.setAttribute('aria-selected', String(key === name));
+    tab.tabIndex = key === name ? 0 : -1;
+    panel.hidden = key !== name;
+  }
+  store.set('outline-tab', name);
+  updateSpy();
+}
+for (const [name, { tab }] of Object.entries(tabs)) {
+  tab.addEventListener('click', () => showTab(name));
+  // The arrow keys go from one to the other, as in any row of tabs.
+  tab.addEventListener('keydown', (event) => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    const other = event.key === 'Home' ? 'sections' : event.key === 'End' ? 'marks' : name === 'sections' ? 'marks' : 'sections';
+    showTab(other);
+    tabs[other].tab.focus();
+  });
+}
+showTab(store.get('outline-tab', 'sections') === 'marks' ? 'marks' : 'sections');
+
 // ---------- Full screen ----------
 // The note alone: the panels and the top bar are put away, and the window itself goes full
 // screen where it can (the desktop app, a browser; an iPhone has no such thing, and there the
@@ -1231,8 +1653,11 @@ document.addEventListener('keydown', (event) => {
   if (event.ctrlKey || event.metaKey || event.altKey || document.querySelector('dialog[open]')) return;
   if (event.target.closest?.('input, textarea, select')) return;
   // Esc closes the search first, wherever the focus is; once more leaves full screen.
-  if (event.key === 'Escape' && find.open) closeFind();
-  else if (event.key === 'f' || event.key === 'F') toggleFullscreen();
+  if (event.key === 'Escape' && markBarOpen()) hideMarkBar();
+  else if (event.key === 'Escape' && find.open) closeFind();
+  else if (event.key === 'h' || event.key === 'H') {
+    if (markSelection(lastMarkColor())) event.preventDefault();
+  } else if (event.key === 'f' || event.key === 'F') toggleFullscreen();
   else if (event.key === 'F11' && backend.kind === 'tauri') {
     event.preventDefault();
     toggleFullscreen();
