@@ -1355,13 +1355,16 @@ function runFind({ keep = false } = {}) {
   showMatch(Math.max(index, 0));
 }
 
-function openFind() {
+// `focus`: false leaves the field alone, so a touch screen does not bring up its keyboard.
+function openFind({ focus = true } = {}) {
   if (!state.current) return;
   if (isFull()) app.classList.add('chrome'); // the bar, over the note
   bar.classList.add('finding');
   findButton.setAttribute('aria-pressed', 'true');
-  findInput.focus();
-  findInput.select();
+  if (focus) {
+    findInput.focus();
+    findInput.select();
+  }
   if (find.open) return;
   find.open = true;
   find.current = -1;
@@ -1661,7 +1664,9 @@ function findMarked(id) {
   hideMarkBar();
   findInput.value = line.slice(0, 200);
   find.noted = false;
-  openFind();
+  // On a touch screen the keyboard stays away: the search is done, and a tap on the field
+  // edits it.
+  openFind({ focus: !isTouch() });
   if (wasOpen) runFind();
 }
 
