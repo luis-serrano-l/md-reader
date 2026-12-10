@@ -378,6 +378,7 @@ function closeDoc() {
   document.title = 'md-reader';
   markActive();
   renderRecent();
+  syncTouch(); // a touch screen: the shell is back, with the list of notes
 }
 
 const scrollKey = (root, path) => `scroll:${root}:${path}`;
@@ -407,6 +408,7 @@ async function openDoc(root, path, { push = false, hash = '', keepScroll = false
   state.toc = doc.toc;
 
   sheet.hidden = false;
+  syncTouch({ again: false }); // a touch screen: full screen, before the note is laid out for it
   notice.replaceChildren();
   document.title = `${doc.title} · md-reader`;
   const rootInfo = state.roots.find((r) => r.id === root);
@@ -816,17 +818,36 @@ function showPanel(name, shown, keep = !overlays(name)) {
 }
 const panelAtStart = (name) => !overlays(name) && !store.get(`no-${name}`, false);
 $('mdr-toggle-sidebar').addEventListener('click', () => showPanel('sidebar', !panelShown('sidebar')));
-$('mdr-toggle-outline').addEventListener('click', () => showPanel('outline', !panelShown('outline')));
+// In full screen the outline lies over the note (`.sections`), whatever the width.
+const outlineButton = $('mdr-toggle-outline');
+outlineButton.addEventListener('click', () => {
+  if (isFull()) outlineButton.setAttribute('aria-pressed', String(app.classList.toggle('sections')));
+  else showPanel('outline', !panelShown('outline'));
+});
+function closeSections() {
+  app.classList.remove('sections');
+  if (isFull()) outlineButton.setAttribute('aria-pressed', 'false');
+}
+// A section or a highlight was chosen: an outline over the note has done its work. In full
+// screen the bar goes too, which would lie over the place that was asked for.
+function outlineDone() {
+  if (isFull()) {
+    closeSections();
+    app.classList.remove('chrome');
+    closeFind();
+  } else if (outlineOverlays() && isTouch()) showPanel('outline', false);
+}
 // A panel that lies over the note: a tap on the note puts it away. That tap does nothing
 // else: it must not also follow a link or press a button under it.
 document.querySelector('.main').addEventListener('click', (event) => {
   if (event.target.closest('#mdr-toggle-sidebar, #mdr-toggle-outline, #mdr-crumb, #mdr-recent, #mdr-recent-list')) return;
   const open = isFull() ? [] : ['sidebar', 'outline'].filter((name) => overlays(name) && panelShown(name));
-  if (!open.length && !app.classList.contains('list')) return;
+  if (!open.length && !app.classList.contains('list') && !app.classList.contains('sections')) return;
   event.preventDefault();
   event.stopPropagation();
   for (const name of open) showPanel(name, false);
   app.classList.remove('list');
+  closeSections();
 }, true);
 // The name of the open note brings the list of notes, to choose another. In full screen the
 // list lies over the note (`.list`) until a note is chosen or the note is tapped.
@@ -836,7 +857,7 @@ crumb.addEventListener('click', () => {
 });
 // On a touch screen the outline over the note has done its work once a heading is chosen.
 outline.addEventListener('click', (event) => {
-  if (event.target.closest('a') && outlineOverlays() && isTouch()) showPanel('outline', false);
+  if (event.target.closest('a')) outlineDone();
 });
 // The window crosses one of the widths (turned tablet, resized window): a panel that would
 // now lie over the note is put away; one that has its own column again is as it was chosen.
@@ -1511,7 +1532,7 @@ marksPanel.addEventListener('click', (event) => {
   const entry = noted.shown.find((e) => e.mark.id === id);
   if (!entry) return;
   // On a touch screen the panel over the note has done its work.
-  if (outlineOverlays() && isTouch()) showPanel('outline', false);
+  outlineDone();
   showMark(entry);
 });
 
@@ -1547,6 +1568,10 @@ showTab(store.get('outline-tab', 'sections') === 'marks' ? 'marks' : 'sections')
 // screen where it can (the desktop app, a browser; an iPhone has no such thing, and there the
 // note simply has the whole window). F, F11 or the button toggles it; Esc leaves. A tap or a
 // click on the middle of the note shows the top bar over it, and again hides it.
+//
+// On a touch screen an open note is always in full screen (`syncTouch()`): there is no button
+// and no key for it, and the window's own full screen is not asked for. The bar has the
+// button of the outline instead, which lies over the note (`.sections`).
 //
 // Continuous view stays one sheet, at the reader's zoom. Pages view becomes a book: every
 // page has the size of the screen (always one at a time) and is cut for that size,
@@ -1595,20 +1620,29 @@ new ResizeObserver(() => {
 }).observe(desk);
 
 const fullscreenButton = $('mdr-fullscreen');
-function setReading(on) {
+function setReading(on, { again = true } = {}) {
   if (on === isFull()) return;
   const place = readingPlace();
   if (on) closeFind(); // the bar goes away
   app.classList.toggle('reading', on);
-  app.classList.remove('chrome', 'list');
+  app.classList.remove('chrome', 'list', 'sections');
   setIcon(fullscreenButton, on ? 'shrink' : 'expand');
   fullscreenButton.setAttribute('aria-pressed', String(on));
+  outlineButton.setAttribute('aria-pressed', String(!on && panelShown('outline')));
   showThemeColor();
-  refit(place);
+  if (again) refit(place);
+  else fit(); // the caller lays the note out
 }
+// A touch screen: full screen as long as a note is open. Without one the shell stays, for
+// the list of notes and for adding a source.
+const TOUCH = window.matchMedia('(pointer: coarse)');
+function syncTouch(options) {
+  if (TOUCH.matches) setReading(!!state.current, options);
+}
+TOUCH.addEventListener('change', () => syncTouch());
 let fullscreenBusy = false;
 async function toggleFullscreen() {
-  if (fullscreenBusy) return;
+  if (fullscreenBusy || isTouch()) return;
   fullscreenBusy = true;
   try {
     if (isFull()) {
@@ -1629,7 +1663,7 @@ fullscreenButton.addEventListener('click', toggleFullscreen);
 // A browser leaves its full screen by itself (Esc, a gesture): the panels come back with it.
 for (const name of ['fullscreenchange', 'webkitfullscreenchange']) {
   document.addEventListener(name, () => {
-    if (!document.fullscreenElement && !document.webkitFullscreenElement) setReading(false);
+    if (!document.fullscreenElement && !document.webkitFullscreenElement && !isTouch()) setReading(false);
   });
 }
 document.addEventListener('keydown', (event) => {
@@ -1666,19 +1700,15 @@ document.addEventListener('keydown', (event) => {
 
 // Taps and clicks on the note itself (not on a link, and not the end of selecting text).
 // In full screen: the note shows or hides the top bar, at any height; in book mode a strip
-// along each side (EDGE of the width) turns the page instead. On a touch screen, outside
-// full screen, the middle of the note enters it.
+// along each side (EDGE of the width) turns the page instead.
 const EDGE = 0.2;
 desk.addEventListener('click', (event) => {
   if (event.button !== 0 || event.defaultPrevented || !state.current) return;
   if (event.target.closest('a, button, input, summary') || !window.getSelection().isCollapsed) return;
   const box = desk.getBoundingClientRect();
   const x = (event.clientX - box.left) / box.width;
-  const y = (event.clientY - box.top) / box.height;
-  const middle = x > 1 / 3 && x < 2 / 3 && y > 0.2 && y < 0.8;
-  if (!isFull()) {
-    if (middle && isTouch()) toggleFullscreen();
-  } else if (isBook() && !app.classList.contains('chrome') && (x < EDGE || x > 1 - EDGE)) turnPage(x < EDGE ? -1 : 1);
+  if (!isFull()) return;
+  if (isBook() && !app.classList.contains('chrome') && (x < EDGE || x > 1 - EDGE)) turnPage(x < EDGE ? -1 : 1);
   else if (!app.classList.toggle('chrome')) closeFind();
 });
 

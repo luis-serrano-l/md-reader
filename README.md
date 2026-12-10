@@ -121,7 +121,7 @@ same way, through its API; nothing is cloned and `git` is not needed.
 | − 100% + | Zoom the note, in full screen too (`Ctrl` with `+`, `-` or `0` in the desktop app) |
 | Printer | Print the note, or save it as a PDF from the print dialog |
 | Sliders | View (continuous or pages), fonts and colours. In pages view `Page Up` / `Page Down` move one page |
-| Four corners, or `F` | Full screen on or off (`Esc` also leaves; `F11` too in the desktop app) |
+| Four corners, or `F` | Full screen on or off (`Esc` also leaves; `F11` too in the desktop app). Not on a touch screen, where an open note is always in full screen |
 | Two sheets, top right of a code block | Copy the code (not printed) |
 | Panel, right edge of the bar | Show or hide the right panel, which lists the sections of the note or its highlights (two tabs). Below 1387px of width it lies over the note |
 | Select text in the note | Highlight it: a small bar at the selection offers four colours and a comment; `H` highlights in the colour used last. A click on a highlight brings the bar back, to change its colour, comment on it or remove it. The Highlights tab of the right panel lists them and goes to the one chosen. Kept on this device, never written to the note, not printed; removing a source deletes the highlights of its notes |
@@ -130,8 +130,12 @@ same way, through its API; nothing is cloned and `git` is not needed.
 
 Full screen shows the note and nothing else. A tap or a click on the note shows the top bar
 over it (to print, change the view or leave) and again hides it. The name of the note in the
-bar is a button: it brings the list of notes, to open another without leaving full screen. On a touch
-screen a tap on the middle of a note also enters full screen.
+bar is a button: it brings the list of notes, to open another without leaving full screen. The
+panel button at the right edge of the bar brings the sections and the highlights over the note;
+choosing one goes there and puts the panel and the bar away.
+
+On a touch screen (iPad, iPhone) an open note is always in full screen: there is no button to
+enter or leave it, and a tap on the note only shows or hides the bar.
 
 In pages view full screen is a book: each page has the size of the screen, one at a
 time, and the pages turn sideways. Swipe, tap or click in the

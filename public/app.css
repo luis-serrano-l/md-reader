@@ -365,6 +365,8 @@ details[open] > summary::before { transform: rotate(45deg); margin-bottom: 3px; 
 @media (pointer: coarse) {
   .icon-btn, .zoom-value { width: var(--tap); height: var(--tap); }
   .zoom-value { width: auto; }
+  /* An open note is always in full screen here (syncTouch() in app.js). */
+  #mdr-fullscreen { display: none; }
   .recent-open { min-height: var(--tap); }
   .recent .recent-remove { width: var(--tap); height: var(--tap); margin-right: 0; }
   .find input { height: var(--tap); font-size: 16px; } /* 16px: an iPhone does not zoom into the field */
@@ -406,10 +408,13 @@ details[open] > summary::before { transform: rotate(45deg); margin-bottom: 3px; 
 .app.reading .main { grid-column: 1; grid-row: 1; background: var(--print-paper, var(--desk));
                      padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); }
 .app.reading.chrome .bar { display: flex; position: fixed; z-index: 4; inset: 0 0 auto 0; box-shadow: 0 8px 34px var(--ui-shadow); }
-.app.reading .bar :is(#mdr-toggle-sidebar, #mdr-toggle-outline, .bar-sep) { display: none; }
+.app.reading .bar :is(#mdr-toggle-sidebar, .bar-sep) { display: none; }
 /* The list of notes over the note (.list): asked for by a tap on the name in that bar. */
 .app.reading.list .sidebar { display: flex; position: fixed; inset: 0 auto 0 0; width: var(--over-w); z-index: 6; border-right: 0;
                              box-shadow: 0 0 0 100vmax var(--ui-scrim), 0 0 34px var(--ui-shadow); }
+/* The outline over the note (.sections): asked for by its button in that bar. */
+.app.reading.sections .outline { display: block; position: fixed; inset: 0 0 0 auto; width: var(--over-w); z-index: 6; border-left: 0;
+                                 box-shadow: 0 0 0 100vmax var(--ui-scrim), 0 0 34px var(--ui-shadow); }
 .app.reading .desk { padding: 0; }
 .app.reading .desk .sheet, .app.reading .desk .sheet.paged > .page { outline: 0; box-shadow: none; }
 /* The paper runs up under the clock; the first line starts below it. */

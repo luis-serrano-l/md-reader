@@ -190,7 +190,12 @@ file busy".
 - Full screen (`app.js`, "Full screen"): `.app.reading` on every platform, panels and bar
   hidden, plus the window's own full screen where there is one (`backend.setFullscreen`).
   `.app.chrome` shows the bar over the note (tap on the note, outside the page-turn strips);
-  `.app.list` the list of notes over it (the note's name in the bar is a button). In pages view it is also
+  `.app.list` the list of notes over it (the note's name in the bar is a button), `.app.sections`
+  the outline over it (its button in the bar; `outlineDone()` puts it and the bar away once a
+  section or a highlight is chosen). On a touch screen (`(pointer: coarse)`) an open note is
+  always in full screen (`syncTouch()`, called by `openDoc` and `closeDoc`): the full-screen
+  button is hidden, `toggleFullscreen()` does nothing and the window's own full screen is not
+  asked for; with no note open the shell stays. In pages view it is also
   `.app.book` (one page per screen): `fit()` gives the sheet `--book-w`,
   `--book-h` and the reader's zoom (a wide screen gets wider margins, not larger text), the pages are cut for that size and the desk scrolls sideways with
   scroll snap. `readingPlace()`, `showPlace()`, `turnPage()`, `updateSpy()` and
