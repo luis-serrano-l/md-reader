@@ -242,7 +242,7 @@ file busy".
   the source's address on GitHub (`src`, from `sourceAddress` in `github-url.js`; never the
   token): `start()` puts it into the "Add from GitHub" dialog, the user adds it, and
   `addGithub()` then opens the note that was asked for (`pending`). The link itself adds nothing.
-  The page number (`#mdr-page-info`) lies at the bottom of `.main` and shows when the bar does.
+  The page number (`#mdr-page-info`) lies at the bottom of `.main`, plain text, and shows in pages view, with or without the bar.
 - Copy buttons of code blocks (`addCopyButtons()` in `app.js`) are added to the note's DOM, never
   to the rendered HTML, and before `paginate()`: the button floats, so it changes where the
   first lines of code break. Print hides them.

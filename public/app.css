@@ -173,11 +173,10 @@ details[open] > summary::before { transform: rotate(45deg); margin-bottom: 3px; 
 .recent b, .recent span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .recent b { color: var(--ui-head); font-weight: 600; }
 .recent span { color: var(--ui-muted); font-size: var(--text-s); }
-/* "page 3 of 12", at the bottom of the note whenever the bar is shown. It takes no tap. */
+/* "page 3 of 12", plain text at the bottom of the note in pages view, bar or no bar. It takes no tap. */
 .main { position: relative; }
 .page-info { position: absolute; z-index: 4; left: 50%; bottom: calc(13px + env(safe-area-inset-bottom)); translate: -50% 0;
-             padding: 5px 13px; border-radius: var(--radius); background: var(--ui-bg); color: var(--ui-muted);
-             box-shadow: 0 3px 13px var(--ui-shadow); font-size: var(--text-s); font-variant-numeric: tabular-nums;
+             color: var(--ui-muted); font-size: var(--text-s); font-variant-numeric: tabular-nums;
              white-space: nowrap; pointer-events: none; }
 /* Jump back: an arrow at the top left of the note, for two minutes after a jump (a link, a
    section, a search), that leads back to the place left. Its slot has no height: it only
@@ -457,7 +456,6 @@ details[open] > summary::before { transform: rotate(45deg); margin-bottom: 3px; 
 .home-app .sidebar { padding-top: calc(8px + env(safe-area-inset-top)); }
 .home-app .outline { padding-top: calc(17px + env(safe-area-inset-top)); }
 .app.reading .bar :is(#mdr-toggle-sidebar, .bar-sep) { display: none; }
-.app.reading:not(.chrome) .page-info { display: none; }
 /* The arrow that jumps back shows without the bar, and below it (--bar-h, set by app.js). */
 .app.reading .jump-back { top: calc(34px + env(safe-area-inset-top)); left: max(13px, var(--jump-x, 0px)); }
 .app.reading.chrome .jump-back { top: calc(var(--bar-h, 45px) + 21px); }
