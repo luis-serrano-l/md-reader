@@ -459,8 +459,8 @@ details[open] > summary::before { transform: rotate(45deg); margin-bottom: 3px; 
    bottom left corner of the note, into the margin under the text, at the smaller size, so it
    lies on no line. Its slot steps aside, and the arrow is placed in .main. */
 .jump-slot.low { position: static; }
-.app .jump-slot.low .jump-back { z-index: 4; top: auto; bottom: max(5px, calc(env(safe-area-inset-bottom) - 13px));
-                                 left: calc(13px + env(safe-area-inset-left)); width: var(--btn); height: var(--btn); }
+.app .jump-slot.low .jump-back { z-index: 4; top: auto; bottom: max(8px, calc(env(safe-area-inset-bottom) - 8px));
+                                 left: calc(21px + env(safe-area-inset-left)); width: var(--btn); height: var(--btn); }
 .jump-slot.low .jump-back::before { content: ""; position: absolute; inset: -8px; } /* a larger target for a finger */
 /* The list of notes over the note (.list): asked for by a tap on the name in that bar. */
 .app.reading.list .sidebar { display: flex; position: fixed; inset: 0 auto 0 0; width: var(--over-w); z-index: 6; border-right: 0;
