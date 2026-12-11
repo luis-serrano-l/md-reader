@@ -173,11 +173,7 @@ details[open] > summary::before { transform: rotate(45deg); margin-bottom: 3px; 
 .recent b, .recent span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .recent b { color: var(--ui-head); font-weight: 600; }
 .recent span { color: var(--ui-muted); font-size: var(--text-s); }
-/* "page 3 of 12", plain text at the bottom of the note in pages view, bar or no bar. It takes no tap. */
 .main { position: relative; }
-.page-info { position: absolute; z-index: 4; left: 50%; bottom: calc(13px + env(safe-area-inset-bottom)); translate: -50% 0;
-             color: var(--ui-muted); font-size: var(--text-s); font-variant-numeric: tabular-nums;
-             white-space: nowrap; pointer-events: none; }
 /* Jump back: an arrow at the top left of the note, for two minutes after a jump (a link, a
    section, a search), that leads back to the place left. Its slot has no height: it only
    marks the top of the desk, below the bar. app.js puts it beside the text (--jump-x), where
@@ -427,7 +423,6 @@ details[open] > summary::before { transform: rotate(45deg); margin-bottom: 3px; 
 @media (max-height: 520px) {
   .bar { padding-top: calc(3px + env(safe-area-inset-top)); padding-bottom: 3px; }
   .icon-btn, .zoom-value, .find input { height: var(--btn); }
-  .page-info { bottom: calc(5px + env(safe-area-inset-bottom)); }
   .bar .icon-btn { width: var(--btn); }
   .crumb-root { display: none; }
   .desk { padding-top: 8px; padding-bottom: calc(34px + env(safe-area-inset-bottom)); }
@@ -515,7 +510,7 @@ details[open] > summary::before { transform: rotate(45deg); margin-bottom: 3px; 
   .copy-btn { display: none !important; }
   html, body { height: auto; background: var(--print-paper, #fbf7ee); print-color-adjust: exact;
                -webkit-print-color-adjust: exact; }
-  .sidebar, .app .bar, .outline, .notice, dialog, .mark-bar, .page-info, .jump-slot { display: none !important; }
+  .sidebar, .app .bar, .outline, .notice, dialog, .mark-bar, .jump-slot { display: none !important; }
   .app, .main { display: block; height: auto; }
   /* Full screen (always, on a touch screen) leaves nothing of its own on the printed page. */
   .app .main, .app.reading .main { padding: 0; background: none; }

@@ -228,8 +228,8 @@ file busy".
   asked for; with no note open the shell stays. In pages view it is also
   `.app.book` (one page per screen): `fit()` gives the sheet `--book-w`,
   `--book-h` and the reader's zoom (a wide screen gets wider margins, not larger text), the pages are cut for that size and the desk scrolls sideways with
-  scroll snap. `readingPlace()`, `showPlace()`, `turnPage()`, `updateSpy()` and
-  `updatePageInfo()` each have a book branch; a new helper that scrolls needs one too.
+  scroll snap. `readingPlace()`, `showPlace()`, `turnPage()` and `updateSpy()`
+  each have a book branch; a new helper that scrolls needs one too.
   `.app.reading` rules name every `no-sidebar`/`no-outline` combination to win over them.
 - Zoom and print are in the settings dialog (`#mdr-settings`), not in the bar. `printDoc()`
   calls `window.print()` in the click itself, with no `await` before it (Safari on an iPad
@@ -242,7 +242,8 @@ file busy".
   the source's address on GitHub (`src`, from `sourceAddress` in `github-url.js`; never the
   token): `start()` puts it into the "Add from GitHub" dialog, the user adds it, and
   `addGithub()` then opens the note that was asked for (`pending`). The link itself adds nothing.
-  The page number (`#mdr-page-info`) lies at the bottom of `.main`, plain text, and shows in pages view, with or without the bar.
+  Each page's footer reads "3 of 12" (`.page::after` in `study.css`; the total is the page's
+  `data-total`, set by `paginate()`).
 - Copy buttons of code blocks (`addCopyButtons()` in `app.js`) are added to the note's DOM, never
   to the rendered HTML, and before `paginate()`: the button floats, so it changes where the
   first lines of code break. Print hides them.

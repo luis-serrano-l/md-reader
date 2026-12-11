@@ -154,7 +154,7 @@
 @supports not (aspect-ratio: 1) {
   .sheet.paged > .page { min-height: calc(var(--page-width) * 11 / 8.5); } /* older browsers: full-size Letter */
 }
-.sheet.paged > .page::after { content: counter(mdr-page); position: absolute; left: 0; right: 0; bottom: 0.32in;
+.sheet.paged > .page::after { content: counter(mdr-page) " of " attr(data-total); position: absolute; left: 0; right: 0; bottom: 0.32in;
                               text-align: center; font: 9pt var(--font-head); color: var(--ink); opacity: 0.55; }
 .sheet.paged .page-body { flex: 1 0 auto; display: flow-root; min-width: 0; }
 .sheet.paged .page-body > :first-child { margin-top: 0; }

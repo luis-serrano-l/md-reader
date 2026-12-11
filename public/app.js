@@ -376,7 +376,6 @@ function closeDoc() {
   sheet.hidden = true;
   sheet.replaceChildren();
   sheet.classList.remove('paged');
-  updatePageInfo();
   sections.replaceChildren();
   applyMarks();
   crumb.replaceChildren();
@@ -698,7 +697,6 @@ function layout({ paged = state.paged, keepPlace = false, place, after } = {}) {
     if (find.open) runFind({ keep: true });
     lastWidth = sheet.getBoundingClientRect().width;
     updateSpy();
-    updatePageInfo();
     placeJumpBack();
   });
   layoutQueue = task.catch(() => {});
@@ -733,16 +731,6 @@ new ResizeObserver(() => {
 function shownPage() {
   const box = desk.getBoundingClientRect();
   return currentPage(sheet, box.left + box.width / 2, true) - 1;
-}
-
-function updatePageInfo() {
-  const info = $('mdr-page-info');
-  const total = sheet.classList.contains('paged') ? sheet.children.length : 0;
-  info.hidden = !total;
-  if (!total) return;
-  const box = desk.getBoundingClientRect();
-  const shown = isBook() ? shownPage() + 1 : currentPage(sheet, box.top + box.height / 2);
-  info.textContent = `page ${shown} of ${total}`;
 }
 
 function setView(paged) {
@@ -836,7 +824,6 @@ desk.addEventListener(
   'scroll',
   () => {
     updateSpy();
-    updatePageInfo();
     clearTimeout(scrollTimer);
     scrollTimer = setTimeout(() => {
       if (state.current) store.set(scrollKey(state.current.root, state.current.path), readingPlace());
@@ -1900,7 +1887,6 @@ function refit(place = readingPlace()) {
 // The desk changes size when the device is turned, the window resized, or full screen arrives.
 let fitTimer = null;
 new ResizeObserver(() => {
-  updatePageInfo();
   if (!isFull()) return;
   clearTimeout(fitTimer);
   fitTimer = setTimeout(() => refit(), 120);

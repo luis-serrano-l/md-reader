@@ -205,6 +205,9 @@ export function paginate(sheet) {
     limit = bottomOf(body);
   }
   if (queue.length) body.append(...queue); // never drop content, whatever happened above
+  // The footer of each page reads "3 of 12" (study.css): it takes the total from here.
+  const total = String(sheet.children.length);
+  for (const page of sheet.children) page.dataset.total = total;
   return sheet.children.length;
 }
 
