@@ -901,16 +901,21 @@ function labelJumpBack() {
   jumpButton.setAttribute('aria-label', text);
 }
 // The arrow goes beside the text: its right edge 55px left of the column of text, in the
-// margin of the note. Where that margin has no room for it (a narrow window), the CSS keeps
-// it at the left edge of the desk.
+// margin of the note. Where that margin has no room for it (a phone held upright) it would
+// lie on the text: it goes to the bottom left corner instead (`low`, app.css).
 function placeJumpBack() {
   if (jumpButton.hidden) return;
   const slot = jumpButton.parentElement;
+  slot.classList.remove('low'); // measured where it is beside the text
   const left = desk.getBoundingClientRect().left;
   // Pages lie side by side in a book: the one on screen.
   const box = [...sheet.querySelectorAll(':scope > .page')].find((page) => page.getBoundingClientRect().right > left + 1) ?? sheet;
   const text = box.getBoundingClientRect().left + parseFloat(getComputedStyle(box).paddingLeft) * currentZoom();
-  slot.style.setProperty('--jump-x', `${Math.round(text - slot.getBoundingClientRect().left - 55 - jumpButton.offsetWidth)}px`);
+  const start = slot.getBoundingClientRect().left;
+  const width = jumpButton.offsetWidth;
+  slot.style.setProperty('--jump-x', `${Math.round(text - start - 55 - width)}px`);
+  // 13 from the edge and 8 from the text is the least it needs.
+  slot.classList.toggle('low', text - start < 13 + width + 8);
 }
 // The arrow, for two minutes from now.
 function showJumpBack() {

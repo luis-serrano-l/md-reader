@@ -153,8 +153,9 @@ file busy".
   of the note (`#mdr-jump-back`, in `.jump-slot`, which marks the top of the desk; in full
   screen with the bar it goes below it by `--bar-h`) for two minutes after the last jump.
   `placeJumpBack()` puts it beside the column of text (`--jump-x` on the slot; called by
-  `layout()` and when the desk or the sheet changes size), at the left edge where the margin
-  has no room.
+  `layout()` and when the desk or the sheet changes size). Where the margin has no room for
+  it (a phone held upright) the slot gets `.low` and the arrow goes to the bottom left corner
+  of `.main`, into the margin under the text of a page.
   A jump is a link in a note, a section or a highlight chosen in the right panel, or the
   first match of a search that moves the note (`find.noted`). Code that jumps calls
   `noteJump(from)` with `here()` read before anything moved (`jumpSoon()` where the browser
