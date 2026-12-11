@@ -913,7 +913,7 @@ function placeJumpBack() {
   const text = box.getBoundingClientRect().left + parseFloat(getComputedStyle(box).paddingLeft) * currentZoom();
   const start = slot.getBoundingClientRect().left;
   const width = jumpButton.offsetWidth;
-  slot.style.setProperty('--jump-x', `${Math.round(text - start - 89 - width)}px`);
+  slot.style.setProperty('--jump-x', `${Math.round(text - start - 144 - width)}px`);
   // 13 from the edge and 8 from the text is the least it needs.
   slot.classList.toggle('low', text - start < 13 + width + 8);
 }
