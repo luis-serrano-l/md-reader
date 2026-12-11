@@ -126,6 +126,7 @@ same way, through its API; nothing is cloned and `git` is not needed.
 | Two sheets, top right of a code block | Copy the code (not printed) |
 | Panel, right edge of the bar | Show or hide the right panel, which lists the sections of the note or its highlights (two tabs). Below 1387px of width it lies over the note |
 | Select text in the note | Highlight it: a small bar at the selection offers four colours and a comment; `H` highlights in the colour used last. A click on a highlight brings the bar back, to change its colour, comment on it or remove it. The Highlights tab of the right panel lists them and goes to the one chosen. Kept on this device, never written to the note, not printed; removing a source deletes the highlights of its notes |
+| Click a checkbox of a task list | Tick or untick it. The note is not changed: a box that differs from the file is amber (ticked here, or emptied here) instead of green or grey, as a reminder of what to change in your editor. Once the file says the same, it has the normal colour again. A second click takes it back. Kept on this device; removing a source deletes them |
 
 ### Reading full screen
 
@@ -229,6 +230,7 @@ remembered, and switching keeps the place being read.
 | `public/render.js` | Markdown to HTML, in the page |
 | `public/pages.js` | Pages view: cuts the rendered note into Letter pages |
 | `public/highlights.js` | Highlights: finds a marked passage again in the text of the note |
+| `public/checks.js` | Checkboxes ticked in the reader: which boxes differ from the file |
 | `public/jumps.js` | Jump back: the places left by a jump |
 | `public/icons.js` | The icons of the buttons, drawn as SVG |
 | `public/settings.js` | Fonts and colours: the looks, the font lists, checking of stored values |

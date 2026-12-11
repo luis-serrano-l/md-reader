@@ -29,6 +29,8 @@
   --sheet-edge: transparent;   /* outline of the sheet, for looks where paper and desk are the same colour */
   --check-bg: #fff;
   --check-line: #8a9bb0;
+  --check-manual: #c2770f;     /* a box ticked or unticked in the reader only: not what the file says */
+  --check-manual-bg: #fbe9c8;
   --hl-comment: #7a7566;
   --hl-keyword: #14365d;
   --hl-string: #2a6a4f;
@@ -128,13 +130,24 @@
 .sheet img.missing { display: inline; margin: 0; font-style: italic; color: var(--code-ink); }
 .sheet .diagram-block { break-inside: avoid; }
 
-/* Task lists: no bullet; a rounded outline box, green with a white tick when checked. */
+/* Task lists: no bullet; a rounded outline box, green with a white tick when checked. A box
+   changed in the reader (`.manual`, app.js "Checkboxes") is amber instead: with the tick when
+   it was ticked here, empty when it was unticked here. */
 .sheet ul.contains-task-list { list-style: none; }
 .sheet li.task-list-item { position: relative; }
 .sheet li.task-list-item input[type=checkbox] { appearance: none; position: absolute; left: -17pt; top: 3.5pt;
-       width: 10.4pt; height: 10.4pt; margin: 0; border: 1.3pt solid var(--check-line); border-radius: 2.5pt; background: var(--check-bg); }
-.sheet li.task-list-item input[type=checkbox]:checked { border-color: var(--h3); background: var(--h3) center / 9pt 9pt no-repeat
+       width: 10.4pt; height: 10.4pt; margin: 0; border: 1.3pt solid var(--check-line); border-radius: 2.5pt; background: var(--check-bg);
+       --check-fill: var(--h3); }
+.sheet li.task-list-item input[type=checkbox]:enabled { cursor: pointer; }
+.sheet li.task-list-item input[type=checkbox]:focus-visible { outline: 1.5pt solid var(--accent); outline-offset: 1.5pt; }
+.sheet li.task-list-item input[type=checkbox].manual { --check-fill: var(--check-manual); border-color: var(--check-manual);
+       border-width: 1.8pt; background: var(--check-manual-bg); }
+.sheet li.task-list-item input[type=checkbox]:checked { border-color: var(--check-fill); background: var(--check-fill) center / 9pt 9pt no-repeat
        url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M3 8.5 L6.5 12 L13 4.5' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/></svg>"); }
+/* A finger gets more than the box to hit. */
+@media (pointer: coarse) {
+  .sheet li.task-list-item input[type=checkbox]::before { content: ""; position: absolute; inset: -8pt; }
+}
 
 /* Code colours: quiet, on the same paper. */
 .sheet .hljs-comment, .sheet .hljs-quote { color: var(--hl-comment); font-style: italic; }

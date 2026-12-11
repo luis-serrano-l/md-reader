@@ -28,6 +28,7 @@ export const PRESETS = {
       '--quote-bg': '#25231d', '--quote-bar': '#d9a441', '--code-bg': '#2a2823', '--code-ink': '#f2a9a0',
       '--pre-bg': '#242320', '--pre-ink': '#dedad0', '--rule': '#3b382f', '--th-bg': '#243140',
       '--th-ink': '#cfe2fb', '--zebra': '#211f1c', '--good': '#8fd3ae', '--bad': '#f2a9a0', '--check-bg': '#22201c', '--check-line': '#7b8696',
+      '--check-manual': '#e6a13c', '--check-manual-bg': '#3a2e17',
       '--sheet-edge': '#2e2c26', '--leading': '1.68', '--tracking': '0.012em',
       '--hl-comment': '#948f82', '--hl-keyword': '#8dbdf5', '--hl-string': '#8fd3ae',
       '--hl-number': '#f2a9a0', '--hl-title': '#e6b577', '--hl-meta': '#c3a6e0',

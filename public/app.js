@@ -9,6 +9,7 @@ import { findMatches } from './find.js';
 import { clean, visit, without } from './recent.js';
 import { samePlace, push as pushJump, pop as popJump, withoutRoot } from './jumps.js';
 import { COLORS as MARK_COLORS, flatten, anchor, resolve as resolveMark, clean as cleanMarks, add as addMark, update as updateMark, remove as removeMark } from './highlights.js';
+import { clean as cleanChecks, apply as applyChecked, toggle as toggleCheck } from './checks.js';
 import { PRESETS, FONTS, SIZE, MARGINS, LEADING, COLORS, DEFAULTS, normalize, variables, shownColor, shownLeading } from './settings.js';
 
 const render = createRenderer({
@@ -321,6 +322,7 @@ async function removeRoot(root) {
   setRecent(without(state.recent, root.id));
   dropJumps(root.id);
   store.removeAll(`marks:${root.id}:`); // the highlights of its notes
+  store.removeAll(`checks:${root.id}:`); // and the boxes ticked in them
   await loadRoots();
   if (!state.current) showWelcome();
 }
@@ -694,6 +696,7 @@ function layout({ paged = state.paged, keepPlace = false, place, after } = {}) {
     if (at !== undefined) showPlace(at);
     after?.();
     applyMarks(); // the note's text is new nodes
+    applyChecks(); // and its boxes new ones
     if (find.open) runFind({ keep: true });
     lastWidth = sheet.getBoundingClientRect().width;
     updateSpy();
@@ -1229,6 +1232,7 @@ window.addEventListener('beforeprint', () => {
     // again (or get its address, in a private repository), and the print does not wait.
     const loaded = [...sheet.querySelectorAll('img')];
     showContinuous();
+    applyChecks(); // printed as they are on screen
     const fresh = [...sheet.querySelectorAll('img')];
     if (fresh.length === loaded.length) fresh.forEach((img, i) => img.replaceWith(loaded[i]));
     showPlace(place);
@@ -1396,6 +1400,77 @@ findInput.addEventListener('keydown', (event) => {
     event.preventDefault();
     closeFind();
   }
+});
+
+// ---------- Checkboxes ----------
+// The boxes of a task list can be ticked and unticked. The note is never changed, so a box
+// that differs from the file is a reminder of what to change there: it has its own colour
+// (`.manual`, study.css) and is kept on this device, one list for each note
+// (`mdr:checks:<source>:<path>`, checks.js). When the file says the same, it is forgotten.
+// What the file says is the box's `defaultChecked`, from the rendered HTML.
+const CHECK_BOX = 'li.task-list-item input[type=checkbox]';
+const checksKey = (root, path) => `checks:${root}:${path}`;
+const ownText = (li) => {
+  const walker = document.createTreeWalker(li, NodeFilter.SHOW_TEXT);
+  let text = '';
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (node.parentElement.closest('li') === li) text += node.data;
+  }
+  return text;
+};
+// The boxes of the note in reading order, each with the text of its item and what the file
+// says. In pages view an item cut by a page goes on in an `li.cont`, without a box: the next
+// one at the same depth.
+function noteBoxes() {
+  const boxes = [];
+  const open = []; // by depth, the item that an `li.cont` goes on
+  for (const li of sheet.querySelectorAll('li')) {
+    let depth = 0;
+    for (let up = li.parentElement.closest('li'); up; up = up.parentElement.closest('li')) depth += 1;
+    if (li.classList.contains('cont')) {
+      if (open[depth]) open[depth].text += ` ${ownText(li)}`;
+      continue;
+    }
+    open[depth] = null;
+    if (!li.classList.contains('task-list-item')) continue;
+    const box = [...li.querySelectorAll('input[type=checkbox]')].find((input) => input.closest('li') === li);
+    if (!box) continue;
+    open[depth] = { box, text: ownText(li), checked: box.defaultChecked };
+    boxes.push(open[depth]);
+  }
+  return boxes;
+}
+function paintBox(box, checked) {
+  const manual = checked !== box.defaultChecked;
+  box.disabled = false;
+  box.checked = checked;
+  box.classList.toggle('manual', manual);
+  box.title = !manual ? '' : checked ? 'Ticked here only: not yet in the file' : 'Unticked here only: still ticked in the file';
+}
+// Sets every box of the open note. Run after each layout: the boxes are new ones then.
+function applyChecks() {
+  if (!state.current) return;
+  const boxes = noteBoxes();
+  if (!boxes.length) return;
+  const key = checksKey(state.current.root, state.current.path);
+  const stored = cleanChecks(store.get(key, []));
+  const { shown, list } = applyChecked(boxes, stored);
+  boxes.forEach(({ box }, index) => paintBox(box, shown[index]));
+  if (list.length === stored.length) return;
+  if (list.length) store.set(key, list);
+  else store.remove(key);
+}
+sheet.addEventListener('change', (event) => {
+  const box = event.target;
+  if (!state.current || !box.matches?.(CHECK_BOX)) return;
+  const boxes = noteBoxes();
+  const key = checksKey(state.current.root, state.current.path);
+  const list = toggleCheck(boxes, cleanChecks(store.get(key, [])), boxes.findIndex((item) => item.box === box));
+  if (list.length) store.set(key, list);
+  else store.remove(key);
+  applyChecks();
+  // After a click the keys go to the note again (page turns, H); after Space the box keeps them.
+  if (!box.matches(':focus-visible')) box.blur();
 });
 
 // ---------- Highlights ----------

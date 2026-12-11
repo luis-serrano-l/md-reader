@@ -132,6 +132,18 @@ file busy".
   Sections (`#mdr-sections`, the outline) and Highlights (`#mdr-marks`); a highlight whose
   text is gone stays in the list as "not found". The colours are `--mark-*` on `:root` in
   `app.css`, because the shell shows them too.
+- `public/checks.js`: checkboxes ticked in the reader. `clean`, `identify`, `apply` and `toggle`,
+  pure, tested in `test/checks.test.js`. The boxes of a task list are rendered disabled
+  (`render.js` is not changed); `app.js` ("Checkboxes") enables them in the DOM. What the file
+  says is the box's `defaultChecked`; a box that differs from it is a reminder of what to
+  change in the file, gets class `manual` (amber, `--check-manual` and `--check-manual-bg` in
+  `study.css`, which a look with its own `--check-bg` sets too) and is kept in `localStorage`
+  (`mdr:checks:<source>:<path>`, this device only, both versions; `removeRoot` deletes a
+  source's) as the item's text without white space and its number among the items with that
+  text. A reminder that the file now agrees with, or whose item is gone, is dropped.
+  `applyChecks()` runs in `layout()`: code that rebuilds the sheet outside it must call it
+  too (`beforeprint` does: they are printed as on screen). An item cut by a page goes on in an
+  `li.cont` without a box (`noteBoxes()`).
 - `public/recent.js`: recent notes. `visit`, `without` and `clean`, pure, tested in
   `test/recent.test.js`. `app.js` ("Recent notes") keeps the list in `localStorage`
   (`mdr:recent`, this device only, in both versions) and shows it in a native popover under
