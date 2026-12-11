@@ -914,7 +914,7 @@ function placeJumpBack() {
   const start = slot.getBoundingClientRect().left;
   const width = jumpButton.offsetWidth;
   // Further from the text on a screen held sideways.
-  const gap = matchMedia('(orientation: landscape)').matches ? 178 : 55;
+  const gap = matchMedia('(orientation: landscape)').matches ? 233 : 55;
   slot.style.setProperty('--jump-x', `${Math.round(text - start - gap - width)}px`);
   // 13 from the edge and 8 from the text is the least it needs.
   slot.classList.toggle('low', text - start < 13 + width + 8);
