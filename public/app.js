@@ -1178,6 +1178,9 @@ async function loadSettings() {
 // which prints. Safari keeps its own list of sources, so the address carries the source's
 // (`src`, never the token): see "Start".
 const homeApp = navigator.standalone === true;
+// iOS 26 blurs the top of a home-screen app under the status bar; app.css keeps the bar's
+// buttons below that band (`.home-app`).
+if (homeApp) document.documentElement.classList.add('home-app');
 let printReady = 0;
 function preparePrint() {
   const button = $('mdr-print');

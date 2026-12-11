@@ -450,6 +450,9 @@ details[open] > summary::before { transform: rotate(45deg); margin-bottom: 3px; 
 .app.reading .main { grid-column: 1; grid-row: 1; background: var(--print-paper, var(--desk));
                      padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); }
 .app.reading.chrome .bar { display: flex; position: fixed; z-index: 4; inset: 0 0 auto 0; box-shadow: 0 8px 34px var(--ui-shadow); }
+/* iOS 26 blurs the top of a home-screen app under the status bar: the bar's plain background
+   fills that band and its buttons start below it. */
+.home-app .app.reading.chrome .bar { padding-top: calc(21px + env(safe-area-inset-top)); }
 .app.reading .bar :is(#mdr-toggle-sidebar, .bar-sep) { display: none; }
 .app.reading:not(.chrome) .page-info { display: none; }
 /* The arrow that jumps back shows without the bar, and below it (--bar-h, set by app.js). */
