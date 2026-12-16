@@ -114,7 +114,7 @@ a.btn { text-decoration: none; }
 /* The mark of a folder that opens: a small angle, turned down when it is open. */
 .root summary::before, .dir summary::before { content: ""; display: inline-block; width: 5px; height: 5px; margin: 0 8px 2px 0;
   border: solid var(--ui-muted); border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); }
-details[open] > summary::before { transform: rotate(45deg); margin-bottom: 3px; }
+.root > details[open] > summary::before, .dir[open] > summary::before { transform: rotate(45deg); margin-bottom: 3px; }
 .root summary:hover, .dir summary:hover { background: var(--ui-bg-2); }
 .root-name { font-weight: 700; }
 .root-kind { margin-left: 5px; padding: 1px 5px; border-radius: 99px; background: var(--ui-btn); color: var(--ui-muted);
