@@ -50,13 +50,6 @@ under it, as GitHub and the editors' previews show `<details>` and `<summary>`. 
 no raw HTML, so the two tags are read and turned into tokens, as `mdr_img` does for `<img>`,
 never passed on. Opening one changes the height of the note: pages view has to lay out again.
 
-### The settings dialog
-
-- The "Done" button becomes "Save" and is the only way to keep the changes; a click outside
-  the dialog discards them.
-- On an iPhone the footer overflows: "Done" is pushed out. Without the Print button there
-  may be room; otherwise the buttons go on two lines.
-
 ### A server
 
 This project has none, by rule. A server is a decision to take first, and probably a second
@@ -121,6 +114,10 @@ notes once and publishes plain pages.
 - Full screen, book mode and the page under the clock on a real iPhone or iPad (tried in
   Chrome with device emulation only).
 - Reloading a note in pages view when its file changes.
+- The settings dialog on a real iPhone (its footer was measured at 390 px wide with touch
+  emulated in Chrome: three buttons on two lines, nothing outside the dialog), and in
+  Safari and the desktop window, where a click outside is closed by the page's own code (tried
+  in Chrome with the `closedby` attribute taken away).
 - The field that finds a note by its name, in the desktop app's window and on a real phone
   (tried in Chrome, at desktop and phone size with touch emulated).
 - Folders closed by default in the desktop app's window, and with a local source whose

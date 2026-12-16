@@ -341,6 +341,11 @@ details[open] > summary::before { transform: rotate(45deg); margin-bottom: 3px; 
 
 /* Fonts and colours panel */
 .settings { width: min(480px, calc(100vw - 26px)); }
+/* Three buttons: on a phone "Back to the study look" takes the first line, the two others the second. */
+.settings .picker-actions { flex-wrap: wrap; justify-content: flex-end; }
+.settings .picker-count { display: none; }
+.settings #mdr-settings-reset { margin-right: auto; }
+@media (max-width: 420px) { .settings #mdr-settings-reset { flex-basis: 100%; } } /* a phone: a line of its own */
 .settings-grid { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 13px; align-items: center; }
 .settings-grid label, .settings-grid > span { color: var(--ui-muted); }
 .settings-grid select { font: inherit; padding: 5px 8px; border: 1px solid var(--ui-line); border-radius: var(--radius);

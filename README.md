@@ -121,7 +121,7 @@ same way, through its API; nothing is cloned and `git` is not needed.
 | Clock, after the note's name | Recent notes: the notes opened before this one, the latest first, to go back to one. Kept on this device |
 | Arrow at the top left of the note | Jump back: shown for two minutes after a link, a section or a highlight chosen in the right panel, or a search took you elsewhere. It returns to the line you were at, one jump at a time, in another note too |
 | Magnifying glass, or `Ctrl+F` | Find in note: a field for the text to look for. Every match is highlighted; `Enter` goes to the next, `Shift+Enter` to the previous, `Esc` closes. In a browser, `Ctrl+F` once more from the field gives the browser's own search |
-| Sliders | View (continuous or pages), zoom, fonts and colours. In pages view `Page Up` / `Page Down` move one page, and "page 3 of 12" is shown at the bottom of the note |
+| Sliders | View (continuous or pages), zoom, fonts and colours. What you change shows at once in the note behind the dialog and is kept only by **Save**; **Cancel**, `Esc` or a click outside puts everything back as it was. In pages view `Page Up` / `Page Down` move one page, and "page 3 of 12" is shown at the bottom of the note |
 | − 100% + in that panel | Zoom the note, in full screen too (`Ctrl` with `+`, `-` or `0` in the desktop app, panel open or not) |
 | Four corners, or `F` | Full screen on or off (`Esc` also leaves; `F11` too in the desktop app). Not on a touch screen, where an open note is always in full screen |
 | Two sheets, top right of a code block | Copy the code (not printed) |
@@ -196,7 +196,7 @@ and the page installs as an app on a phone or tablet.
 The sliders button opens **View, fonts and colours**: continuous or pages view, three looks
 (Study, Plain white, and Dark: warm charcoal paper with light headings, made for reading at night), the fonts of the text, headings and code,
 the text size, the page (margins, space between lines, and whether every line is spread up to the
-right margin), and four colours (paper, text, headings, accent). Everything is remembered.
+right margin), and four colours (paper, text, headings, accent). Everything is remembered once saved.
 
 On a tablet held upright or a phone, the list of sources lies over the note and a tap on the
 note puts it away; the page margins shrink so the text keeps its width.

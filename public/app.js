@@ -807,7 +807,7 @@ function shownPage() {
 function setView(paged) {
   const place = readingPlace();
   state.paged = paged;
-  store.set('view', paged ? 'pages' : 'continuous');
+  if (!trying) store.set('view', paged ? 'pages' : 'continuous'); // else kept by "Save" only
   showView();
   fit(); // in full screen, pages view is book mode
   return state.current ? layout({ place }) : Promise.resolve();
@@ -1022,10 +1022,12 @@ jumpPlacer.observe(sheet);
 // ---------- Zoom and panels ----------
 
 const ZOOM_STEPS = [0.7, 0.8, 0.9, 1, 1.1, 1.25, 1.4, 1.6, 1.8, 2];
+let zoomNow = 1; // the zoom in use: the stored one, or the one being tried in the settings dialog
 function setZoom(value) {
-  const zoom = Math.min(2, Math.max(0.7, value));
+  const zoom = Math.min(2, Math.max(0.7, Number(value) || 1));
   $('mdr-zoom-reset').textContent = `${Math.round(zoom * 100)}%`;
-  store.set('zoom', zoom);
+  zoomNow = zoom;
+  if (!trying) store.set('zoom', zoom); // else kept by "Save" only
   if (isFull()) return void refit(); // the book's pages are cut again for the new size
   sheet.style.zoom = zoom;
   updateSpy();
@@ -1099,9 +1101,15 @@ OUTLINE_OVER.addEventListener('change', () => showPanel('outline', panelAtStart(
 // ---------- Fonts and colours ----------
 // A setting is only ever a CSS custom property on the sheet (study.css) or the page (app.css).
 
+// The dialog tries: every change shows at once in the note behind it, and only "Save" keeps
+// it. Any other way out (Cancel, Escape, a click outside) puts back what was there when the
+// dialog opened: `trying` holds that, and is null while the dialog is closed. The view and
+// the zoom sit in the dialog, so they follow the same rule (setView and setZoom do not store
+// while `trying` is set).
+
 let settings = normalize(null);
 let applied = [];
-let saveTimer = null;
+let trying = null; // { settings, paged, zoom } as they were when the dialog opened
 
 function applySettings() {
   for (const [target, name] of applied) target.style.removeProperty(name);
@@ -1134,22 +1142,39 @@ function changeSettings(patch) {
   applySettings();
   fillSettingsForm();
   $('mdr-settings-error').textContent = '';
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(saveSettingsNow, 400);
   // Another font, size, margin or line spacing moves the page breaks.
   relayoutSoon();
 }
 
-function saveSettingsNow() {
-  if (saveTimer === null) return;
-  clearTimeout(saveTimer);
-  saveTimer = null;
-  backend.saveSettings(settings).catch((err) => {
+// "Save": what is shown is kept, and the dialog closes. If it cannot be written the dialog
+// stays open and says so.
+async function saveSettings() {
+  if (!trying) return;
+  $('mdr-settings-error').textContent = '';
+  try {
+    await backend.saveSettings(settings);
+  } catch (err) {
     $('mdr-settings-error').textContent = `Not saved: ${err.message}`;
-  });
+    return;
+  }
+  trying = null;
+  store.set('view', state.paged ? 'pages' : 'continuous');
+  store.set('zoom', zoomNow);
+  $('mdr-settings').close();
 }
-// A change made just before the window closes is still saved.
-window.addEventListener('pagehide', saveSettingsNow);
+
+// The dialog closed without "Save": everything is as it was when it opened.
+function undoSettings() {
+  if (!trying) return;
+  const was = trying;
+  trying = null;
+  const changed = JSON.stringify(settings) !== JSON.stringify(was.settings);
+  settings = was.settings;
+  if (changed) applySettings();
+  if (zoomNow !== was.zoom) setZoom(was.zoom);
+  if (state.paged !== was.paged) setView(was.paged); // lays the note out again
+  else if (changed) relayoutSoon();
+}
 
 function fillSelect(select, table) {
   select.replaceChildren(...Object.entries(table).map(([value, { label }]) => el('option', { value, textContent: label })));
@@ -1209,10 +1234,25 @@ function buildSettingsForm() {
   $('mdr-settings-open').addEventListener('click', () => {
     fillSettingsForm();
     // preparePrint(); // Print is switched off: see "Print" below
+    $('mdr-settings-error').textContent = '';
+    trying = { settings, paged: state.paged, zoom: zoomNow };
     $('mdr-settings').showModal();
   });
-  $('mdr-settings-close').addEventListener('click', () => $('mdr-settings').close());
-  $('mdr-settings').addEventListener('close', saveSettingsNow);
+  const dialog = $('mdr-settings');
+  $('mdr-settings-save').addEventListener('click', saveSettings);
+  $('mdr-settings-cancel').addEventListener('click', () => dialog.close());
+  dialog.addEventListener('close', undoSettings); // after "Save" there is nothing to undo
+  // A click outside closes it: `closedby="any"` in index.html, and by hand where a browser
+  // does not know the attribute (Safari, WebKitGTK). A click on the backdrop has the dialog
+  // itself as target; the place tells it from a click on the dialog's own padding.
+  if (!('closedBy' in HTMLDialogElement.prototype)) {
+    dialog.addEventListener('click', (event) => {
+      if (event.target !== dialog) return;
+      const box = dialog.getBoundingClientRect();
+      const inside = event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
+      if (!inside) dialog.close();
+    });
+  }
   $('mdr-settings-reset').addEventListener('click', () => changeSettings({ ...DEFAULTS, colors: {} }));
   $('mdr-settings-form').addEventListener('submit', (event) => event.preventDefault());
 }
@@ -1228,7 +1268,7 @@ async function loadSettings() {
 
 // ---------- Print ----------
 // SWITCHED OFF. Print was not used, and what it exports does not fit the borders of the page
-// (ROADMAP.md, "The settings dialog"). Its button left the dialog (index.html) and the code
+// (ROADMAP.md, "Switched off"). Its button left the dialog (index.html) and the code
 // below is commented out, not deleted, so it can come back; the export has to fit the borders
 // first. The print rules in study.css and app.css stay: the browser's own print command
 // (Ctrl+P) still uses them.
@@ -2017,7 +2057,7 @@ function fit() {
   let key = 'window';
   // The reader's own zoom, in full screen too: a wide screen gets wider margins, not larger
   // letters (study.css).
-  const zoom = Math.min(2, Math.max(0.7, Number(store.get('zoom', 1)) || 1));
+  const zoom = zoomNow;
   if (book) key = `book:${width}:${height}:${zoom}`;
   else if (reading) key = `sheet:${zoom}`;
   if (key === fitKey) return false;

@@ -257,7 +257,15 @@ file busy".
   scroll snap. `readingPlace()`, `showPlace()`, `turnPage()` and `updateSpy()`
   each have a book branch; a new helper that scrolls needs one too.
   `.app.reading` rules name every `no-sidebar`/`no-outline` combination to win over them.
-- Zoom is in the settings dialog (`#mdr-settings`), not in the bar.
+- The settings dialog (`#mdr-settings`; the view and the zoom are in it, not in the bar)
+  tries: a change shows at once in the note behind it and only "Save" keeps it
+  (`saveSettings()` in `app.js`: `backend.saveSettings`, then the view and the zoom into
+  `localStorage`). Cancel, `Esc` or a click outside puts back what was there when it opened
+  (`trying`, `undoSettings()` on the dialog's `close`). While `trying` is set, `setView()` and
+  `setZoom()` do not store; the zoom in use is `zoomNow`, never read from the store. A click
+  outside closes through `closedby="any"`, and through a click listener where a browser does
+  not know the attribute (Safari, WebKitGTK). A new control in the dialog goes through
+  `changeSettings()` or follows the same rule.
 - Print is switched off: it was not used, and what it exports does not fit the borders of the
   page. The button and the `#mdr-print-safari` dialog are commented out in `index.html`, and
   `printDoc()`, `preparePrint()`, `noteAddress()`, `printInSafari()` and the `beforeprint` /

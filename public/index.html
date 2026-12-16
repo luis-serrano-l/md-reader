@@ -138,7 +138,7 @@
     </div>
   </dialog>
 
-  <dialog class="picker settings" id="mdr-settings" aria-labelledby="mdr-settings-title">
+  <dialog class="picker settings" id="mdr-settings" closedby="any" aria-labelledby="mdr-settings-title">
     <form method="dialog" class="picker-form" id="mdr-settings-form">
       <h2 id="mdr-settings-title">View, fonts and colours</h2>
       <div class="settings-grid">
@@ -199,7 +199,8 @@
         -->
         <span class="picker-count"></span>
         <button type="button" class="btn" id="mdr-settings-reset">Back to the study look</button>
-        <button type="button" class="btn primary" id="mdr-settings-close">Done</button>
+        <button type="button" class="btn" id="mdr-settings-cancel" title="Close and put everything back as it was (Esc)">Cancel</button>
+        <button type="button" class="btn primary" id="mdr-settings-save" title="Keep these settings">Save</button>
       </div>
     </form>
   </dialog>
