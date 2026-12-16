@@ -7,7 +7,7 @@ import { icon, setIcon, fillIcons } from './icons.js';
 import { isRef } from './github-url.js'; // `sourceAddress` too, when Print comes back (noteAddress)
 import { findMatches } from './find.js';
 import { clean, visit, without } from './recent.js';
-import { clean as cleanFolders, setOpen, prune as pruneFolders } from './tree.js';
+import { clean as cleanFolders, setOpen, prune as pruneFolders, filterTree } from './tree.js';
 import { samePlace, push as pushJump, pop as popJump, withoutRoot } from './jumps.js';
 import { COLORS as MARK_COLORS, flatten, anchor, resolve as resolveMark, clean as cleanMarks, add as addMark, update as updateMark, remove as removeMark } from './highlights.js';
 import { clean as cleanChecks, apply as applyChecked, toggle as toggleCheck } from './checks.js';
@@ -173,7 +173,7 @@ async function loadRoots() {
   await Promise.all(
     state.roots.map(async (root) => {
       const body = el('div');
-      const details = el('details', { open: !closed.has(root.id) }, [
+      const details = el('details', { open: filtering() || !closed.has(root.id) }, [
         el('summary', { title: root.path }, [
           el('span', { className: 'root-name', textContent: root.name }),
           ...(kindLabel(root) ? [el('span', { className: 'root-kind', textContent: kindLabel(root) })] : []),
@@ -182,6 +182,7 @@ async function loadRoots() {
         body,
       ]);
       details.addEventListener('toggle', () => {
+        if (filtering()) return; // shown open for the matches, whatever was chosen
         const set = new Set(store.get('closed', []));
         details.open ? set.delete(root.id) : set.add(root.id);
         store.set('closed', [...set]);
@@ -200,11 +201,13 @@ async function loadRoots() {
       wrap.style.setProperty('--actions', actions.children.length); // room for them on a touch screen
       wrap.dataset.root = root.id;
       root.el = wrap;
+      root.details = details;
       root.body = body;
       await fillTree(root);
     }),
   );
   rootsEl.append(...state.roots.map((r) => r.el));
+  showFilterNone();
   markActive();
 }
 
@@ -239,14 +242,52 @@ async function fillTree(root) {
 const openKey = (id) => `open:${id}`;
 const openDirs = (id) => cleanFolders(store.get(openKey(id), []));
 
-// Draws the notes of a source as they were last read.
+// Draws the notes of a source as they were last read. While the field above the list has
+// text, only the notes whose name contains it, with their folders open; a source without
+// one is not shown.
 function showTree(root) {
   const note = (textContent) => el('p', { className: 'root-note', textContent });
   const tree = root.tree;
+  const narrowed = filtering();
+  const nodes = tree ? filterTree(tree.nodes, noteFilter.value) : [];
+  root.el.hidden = narrowed && !nodes.length;
   if (!tree) return root.body.replaceChildren(note(root.treeError));
-  root.body.replaceChildren(tree.nodes.length ? renderTree(root.id, tree.nodes, new Set(openDirs(root.id))) : note('No .md files in this folder.'));
+  const open = narrowed ? null : new Set(openDirs(root.id));
+  root.body.replaceChildren(tree.nodes.length ? renderTree(root.id, nodes, open) : note('No .md files in this folder.'));
   if (tree.truncated) root.body.append(note('Large folder: list cut short.'));
 }
+
+// ---------- Find a note by its name ----------
+// The field above the list narrows it to the notes whose file name contains what was typed
+// (tree.js: case ignored, ".md" left out). The folders of the matches are shown open while
+// the field has text; which folders the reader opened is neither used nor changed meanwhile.
+const noteFilter = $('mdr-note-filter');
+const filtering = () => !!noteFilter.value.trim();
+function showFilterNone() {
+  $('mdr-note-filter-none').hidden = !filtering() || state.roots.some((root) => root.el && !root.el.hidden);
+}
+function applyNoteFilter() {
+  const closed = new Set(store.get('closed', []));
+  for (const root of state.roots) {
+    if (!root.el) continue;
+    showTree(root);
+    root.details.open = filtering() || !closed.has(root.id);
+  }
+  showFilterNone();
+  markActive();
+}
+noteFilter.addEventListener('input', applyNoteFilter);
+noteFilter.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && noteFilter.value) {
+    event.preventDefault();
+    event.stopPropagation(); // not also out of full screen
+    noteFilter.value = '';
+    applyNoteFilter();
+  } else if (event.key === 'Enter') {
+    event.preventDefault();
+    if (filtering()) rootsEl.querySelector('.root:not([hidden]) .file')?.click(); // the first match
+  }
+});
 
 // ---------- Local sources follow the disk (desktop app) ----------
 // A note added to a folder, removed from it or renamed shows in the list without a click. The
@@ -281,7 +322,7 @@ function renderTree(rootId, nodes, open) {
   const list = el('ul', { className: 'tree' });
   for (const node of nodes) {
     if (node.type === 'dir') {
-      const dir = el('details', { className: 'dir', open: open.has(node.path) }, [
+      const dir = el('details', { className: 'dir', open: !open || open.has(node.path) }, [
         el('summary', { textContent: node.name }),
         renderTree(rootId, node.children, open),
       ]);
@@ -289,6 +330,7 @@ function renderTree(rootId, nodes, open) {
       dir.addEventListener('toggle', () => {
         // Opened to show the open note (markActive): not the reader's choice, so not kept.
         if (dir.dataset.byNote) return void delete dir.dataset.byNote;
+        if (!open) return; // the list is narrowed by name: every folder is shown open
         store.set(openKey(rootId), setOpen(openDirs(rootId), node.path, dir.open));
       });
       list.append(el('li', {}, [dir]));

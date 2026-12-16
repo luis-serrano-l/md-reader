@@ -100,6 +100,11 @@ a.btn { text-decoration: none; }
 .add-btn .icon { width: 27px; height: 27px; }
 .brand { font-weight: 700; color: var(--ui-head); letter-spacing: 0.01em; }
 .roots { overflow-y: auto; padding: 8px 5px calc(21px + env(safe-area-inset-bottom)); flex: 1; }
+/* The field above the list: the notes whose name holds what was typed (app.js, tree.js). */
+.note-filter { padding: 8px 13px 0; }
+.note-filter input { display: block; box-sizing: border-box; width: 100%; }
+.note-filter-none { margin: 8px 0 0; color: var(--ui-muted); font-size: var(--text-s); }
+.sidebar:has(.roots-empty) .note-filter { display: none; } /* nothing to look through yet */
 .roots-empty { color: var(--ui-muted); padding: 8px; line-height: var(--loose); }
 
 .root { margin-bottom: 13px; position: relative; }
@@ -193,11 +198,12 @@ details[open] > summary::before { transform: rotate(45deg); margin-bottom: 3px; 
 /* Find in note: the field and its buttons, shown by the search icon or Ctrl+F (.finding). */
 .find { display: none; flex: 0 1 auto; align-items: center; gap: 3px; min-width: 0; }
 .bar.finding .find { display: flex; }
-.find input { flex: 0 1 233px; width: 233px; min-width: 89px; height: var(--btn); padding: 0 13px; font: inherit; font-size: var(--text-s);
+.find input, .note-filter input { height: var(--btn); padding: 0 13px; font: inherit; font-size: var(--text-s);
               border: 1px solid var(--ui-line); border-radius: var(--radius); background: var(--ui-field); color: var(--ui-ink);
               appearance: none; -webkit-appearance: none; }
-.find input::placeholder { color: var(--ui-muted); opacity: 1; }
-.find input:focus-visible { outline-offset: 0; }
+.find input { flex: 0 1 233px; width: 233px; min-width: 89px; }
+.find input::placeholder, .note-filter input::placeholder { color: var(--ui-muted); opacity: 1; }
+.find input:focus-visible, .note-filter input:focus-visible { outline-offset: 0; }
 .find-count { flex: none; min-width: 55px; padding: 0 5px; text-align: center; font-size: var(--text-s); color: var(--ui-muted);
               font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* Smaller, the size, larger: one control. */
@@ -405,7 +411,7 @@ details[open] > summary::before { transform: rotate(45deg); margin-bottom: 3px; 
   #mdr-fullscreen { display: none; }
   .recent-open { min-height: var(--tap); }
   .recent .recent-remove { width: var(--tap); height: var(--tap); margin-right: 0; }
-  .find input { height: var(--tap); font-size: 16px; } /* 16px: an iPhone does not zoom into the field */
+  .find input, .note-filter input { height: var(--tap); font-size: 16px; } /* 16px: an iPhone does not zoom into the field */
   .file, .root summary, .dir summary { padding-top: 8px; padding-bottom: 8px; }
   /* Room for the buttons of the source; --actions is how many it has (set in app.js). */
   .root > details > summary { padding-right: calc(var(--actions, 1) * 35px + 5px); }
@@ -422,7 +428,7 @@ details[open] > summary::before { transform: rotate(45deg); margin-bottom: 3px; 
 /* A short window (a phone on its side): the bar and the paddings give their room to the note. */
 @media (max-height: 520px) {
   .bar { padding-top: calc(3px + env(safe-area-inset-top)); padding-bottom: 3px; }
-  .icon-btn, .zoom-value, .find input { height: var(--btn); }
+  .icon-btn, .zoom-value, .find input, .note-filter input { height: var(--btn); }
   .bar .icon-btn { width: var(--btn); }
   .crumb-root { display: none; }
   .desk { padding-top: 8px; padding-bottom: calc(34px + env(safe-area-inset-bottom)); }

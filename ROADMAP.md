@@ -34,9 +34,6 @@ desktop program, not a second back end.
 
 ### The list of notes
 
-**Find a note by its name.** A field that narrows the list to the notes whose file name
-contains what was typed.
-
 **Search a text in all notes.** In every source by default, or in chosen folders and files.
 Local sources need a new command that goes through the path guard; GitHub sources need every
 note read (the kept notes help) or GitHub's own code search, which wants a token and only
@@ -124,6 +121,8 @@ notes once and publishes plain pages.
 - Full screen, book mode and the page under the clock on a real iPhone or iPad (tried in
   Chrome with device emulation only).
 - Reloading a note in pages view when its file changes.
+- The field that finds a note by its name, in the desktop app's window and on a real phone
+  (tried in Chrome, at desktop and phone size with touch emulated).
 - Folders closed by default in the desktop app's window, and with a local source whose
   folders change on disk (tried in Chrome with a made-up GitHub source, at desktop and phone
   size).

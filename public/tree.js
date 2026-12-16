@@ -1,4 +1,5 @@
-// The list of notes: which folders of a source are open. Pure, so the tests can run it;
+// The list of notes: which folders of a source are open, and the notes whose name holds what
+// was typed. Pure, so the tests can run it;
 // app.js ("List of sources") keeps one list for each source in localStorage
 // (`mdr:open:<source>`) and draws the tree. A tree is what backend.tree() gives:
 // [{ type: 'dir', name, path, children } | { type: 'file', name, path }].
@@ -37,4 +38,19 @@ export function prune(list, nodes) {
 export function ancestors(path) {
   const parts = String(path || '').split('/').slice(0, -1);
   return parts.map((_, i) => parts.slice(0, i + 1).join('/'));
+}
+
+// The tree narrowed to the notes whose file name, without ".md", contains `query` (case
+// ignored), with the folders that lead to them. An empty query gives the tree as it is.
+export function filterTree(nodes, query) {
+  const needle = String(query ?? '').trim().toLowerCase();
+  if (!needle) return nodes || [];
+  const out = [];
+  for (const node of nodes || []) {
+    if (node.type === 'dir') {
+      const children = filterTree(node.children, needle);
+      if (children.length) out.push({ ...node, children });
+    } else if (node.name.replace(/\.md$/i, '').toLowerCase().includes(needle)) out.push(node);
+  }
+  return out;
 }

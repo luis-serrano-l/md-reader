@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clean, setOpen, folderPaths, prune, ancestors } from '../public/tree.js';
+import { clean, setOpen, folderPaths, prune, ancestors, filterTree } from '../public/tree.js';
 
 const file = (path) => ({ type: 'file', name: path.split('/').pop(), path });
 const dir = (path, children) => ({ type: 'dir', name: path.split('/').pop(), path, children });
@@ -34,4 +34,21 @@ test('the folders above a note, the outermost first', () => {
   assert.deepEqual(ancestors('os/deep/gamma.md'), ['os', 'os/deep']);
   assert.deepEqual(ancestors('README.md'), []);
   assert.deepEqual(ancestors(''), []);
+});
+
+const names = (nodes) => nodes.flatMap((n) => (n.type === 'dir' ? [`${n.path}/`, ...names(n.children)] : [n.path]));
+
+test('the list is narrowed to the notes whose name contains what was typed, case ignored', () => {
+  assert.deepEqual(names(filterTree(TREE, 'gam')), ['os/', 'os/deep/', 'os/deep/gamma.md']);
+  assert.deepEqual(names(filterTree(TREE, 'EPSILON n')), ['net/', 'net/Epsilon Notes.md']);
+  assert.deepEqual(names(filterTree(TREE, ' a ')).length, 8); // every note with an "a", and their folders
+  assert.deepEqual(filterTree(TREE, 'nothing like it'), []);
+});
+
+test('the name of a folder and the ".md" of a file do not count; no text is no filter', () => {
+  assert.deepEqual(filterTree(TREE, 'deep'), []);
+  assert.deepEqual(filterTree(TREE, 'md'), []);
+  assert.deepEqual(filterTree(TREE, '.md'), []);
+  assert.equal(filterTree(TREE, '  '), TREE);
+  assert.equal(filterTree(TREE, ''), TREE);
 });

@@ -144,14 +144,20 @@ file busy".
   `applyChecks()` runs in `layout()`: code that rebuilds the sheet outside it must call it
   too. An item cut by a page goes on in an
   `li.cont` without a box (`noteBoxes()`).
-- `public/tree.js`: the list of notes. `clean`, `setOpen`, `prune`, `folderPaths` and
-  `ancestors`, pure, tested in `test/tree.test.js`. Folders start closed; the ones the reader
+- `public/tree.js`: the list of notes. `clean`, `setOpen`, `prune`, `folderPaths`,
+  `ancestors` and `filterTree`, pure, tested in `test/tree.test.js`. Folders start closed; the ones the reader
   opened are kept for each source in `localStorage` (`mdr:open:<source>`, this device only,
   both versions; `removeRoot` deletes a source's, a folder that is gone leaves the list).
   `app.js` ("List of sources") keeps the tree as read on `root.tree` and draws it with
   `showTree(root)`: draw the list through it, so the open folders come from the store and not
   from the DOM. `markActive()` opens the folders of the open note (`data-by-note`), which is
   not remembered.
+  `filterTree(nodes, query)` narrows a tree to the notes whose file name, without `.md`,
+  contains what was typed (case ignored), with their folders. The field above the list
+  (`#mdr-note-filter`, "Find a note by its name" in `app.js`) draws every source through it
+  while it has text (`filtering()`): all folders open, a source without a match hidden, and
+  no open or closed folder or source is stored meanwhile. `Esc` empties it, `Enter` opens
+  the first match.
 - `public/recent.js`: recent notes. `visit`, `without` and `clean`, pure, tested in
   `test/recent.test.js`. `app.js` ("Recent notes") keeps the list in `localStorage`
   (`mdr:recent`, this device only, in both versions) and shows it in a native popover under
