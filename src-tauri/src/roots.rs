@@ -24,6 +24,16 @@ const MAX_TREE_FILES: usize = 5000;
 /// very large folder is only read again when the window gets the focus.
 const MAX_TREE_DIRS: usize = 2048;
 const MAX_SETTINGS_BYTES: usize = 8 * 1024;
+/// Search in all notes: the most results of one search, the length of what is looked for (in
+/// characters), how many folders and files a search may name, the largest note that is read
+/// (the same as for showing one), and how much of a long line a result shows.
+pub const MAX_SEARCH_HITS: usize = 200;
+const MIN_SEARCH_QUERY: usize = 2;
+const MAX_SEARCH_QUERY: usize = 200;
+const MAX_SEARCH_SCOPE: usize = 5000;
+const MAX_SEARCH_BYTES: u64 = 5 * 1024 * 1024;
+const SEARCH_LINE: usize = 200;
+const SEARCH_LEAD: usize = 55;
 /// Room for many large repositories: a source keeps the path and the id of each of its notes.
 const MAX_GITHUB_BYTES: usize = 16 * 1024 * 1024;
 
@@ -118,6 +128,26 @@ pub struct Tree {
     /// note that appears or goes shows as a change in one of them. Not sent to the page.
     #[serde(skip)]
     pub dirs: Vec<PathBuf>,
+}
+
+/// One line of a note that holds the text that was looked for.
+#[derive(Debug, Serialize, PartialEq)]
+pub struct Hit {
+    /// The note, relative to its source, with `/` separators.
+    pub path: String,
+    /// The number of the line, from 1.
+    pub line: usize,
+    /// The line, or the part of a long one around the first match.
+    pub text: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Found {
+    pub hits: Vec<Hit>,
+    /// There were more results than the limit.
+    pub truncated: bool,
+    /// How many notes were read.
+    pub files: usize,
 }
 
 #[derive(Debug)]
@@ -424,6 +454,30 @@ impl RootStore {
         Ok(Resolved { file: real, rel })
     }
 
+    /// The notes of a source that a search reads. The list is the one `tree` shows (the walk
+    /// of this file, never a list from the page), and each note then goes through
+    /// `resolve_inside` like any note that is opened. `scope` and `skip` come from the page
+    /// and are only compared with the paths of that list: a note is read when `scope` is
+    /// empty or names it or a folder above it, and `skip` names neither.
+    pub fn search_files(&self, id: &str, scope: &[String], skip: &[String]) -> Result<Vec<Resolved>, GuardError> {
+        if scope.len() > MAX_SEARCH_SCOPE || skip.len() > MAX_SEARCH_SCOPE {
+            return fail(Kind::BadRequest, "Too many folders and files were chosen.");
+        }
+        let mut paths = Vec::new();
+        flatten(&self.tree(id)?.nodes, &mut paths);
+        let named = |list: &[String], path: &str| {
+            list.iter().any(|item| {
+                let item = item.trim_end_matches('/');
+                !item.is_empty() && (path == item || path.strip_prefix(item).is_some_and(|rest| rest.starts_with('/')))
+            })
+        };
+        Ok(paths
+            .iter()
+            .filter(|path| (scope.is_empty() || named(scope, path)) && !named(skip, path))
+            .filter_map(|path| self.resolve_inside(id, path, DOC_EXTS).ok())
+            .collect())
+    }
+
     /// Nested list of the `.md` files under a folder. Symlinks are not followed.
     pub fn tree(&self, id: &str) -> Result<Tree, GuardError> {
         let Some(root) = self.roots.iter().find(|r| r.id == id) else {
@@ -445,6 +499,98 @@ impl RootStore {
         let nodes = walk(&root.path, "", 0, &mut left, &mut dirs);
         Ok(Tree { nodes, truncated: left == 0, dirs })
     }
+}
+
+fn flatten(nodes: &[Node], out: &mut Vec<String>) {
+    for node in nodes {
+        match node {
+            Node::Dir { children, .. } => flatten(children, out),
+            Node::File { path, .. } => out.push(path.clone()),
+        }
+    }
+}
+
+/// Lower case and plain spaces, one character for one (a letter whose lower case is longer
+/// stays as it is), so a position in the result is the same position in the text. The same
+/// rule as `fold` in `public/find.js`.
+fn fold_case(text: &str) -> Vec<char> {
+    text.chars()
+        .map(|c| {
+            if c.is_whitespace() {
+                return ' ';
+            }
+            let mut lower = c.to_lowercase();
+            match (lower.next(), lower.next()) {
+                (Some(l), None) => l,
+                _ => c,
+            }
+        })
+        .collect()
+}
+
+/// Whether what is looked for can be searched: not too short, not too long.
+pub fn search_query(query: &str) -> Result<Vec<char>, GuardError> {
+    let needle = fold_case(query.trim());
+    if needle.len() < MIN_SEARCH_QUERY {
+        return fail(Kind::BadRequest, "Type at least two characters.");
+    }
+    if needle.len() > MAX_SEARCH_QUERY {
+        return fail(Kind::BadRequest, "That is too long to look for.");
+    }
+    Ok(needle)
+}
+
+/// The lines of these notes that hold `needle` (from `search_query`), case ignored: one result
+/// for each line, at most `limit` (and never more than `MAX_SEARCH_HITS`). A note that is too
+/// large or cannot be read is left out. The files come from `search_files`.
+pub fn search_in(files: &[Resolved], needle: &[char], limit: usize) -> Found {
+    let limit = limit.min(MAX_SEARCH_HITS);
+    let mut found = Found { hits: Vec::new(), truncated: false, files: 0 };
+    if needle.is_empty() {
+        return found;
+    }
+    'files: for file in files {
+        if fs::metadata(&file.file).map(|m| m.len() > MAX_SEARCH_BYTES).unwrap_or(true) {
+            continue;
+        }
+        let Ok(bytes) = fs::read(&file.file) else { continue };
+        found.files += 1;
+        let source = String::from_utf8_lossy(&bytes);
+        for (index, line) in source.lines().enumerate() {
+            let chars: Vec<char> = line.chars().collect();
+            let folded = fold_case(line);
+            let Some(at) = folded.windows(needle.len()).position(|window| window == needle) else { continue };
+            if found.hits.len() >= limit {
+                found.truncated = true;
+                break 'files;
+            }
+            found.hits.push(Hit { path: file.rel.clone(), line: index + 1, text: snippet(&chars, at) });
+        }
+    }
+    found
+}
+
+/// A line as a result shows it: whole, or the part of a long one around the match at `at`.
+fn snippet(chars: &[char], at: usize) -> String {
+    let lead = chars.iter().take_while(|c| c.is_whitespace()).count();
+    let end = chars.len() - chars.iter().rev().take_while(|c| c.is_whitespace()).count();
+    if end <= lead {
+        return String::new();
+    }
+    let mut from = lead;
+    if end - lead > SEARCH_LINE && at > lead + SEARCH_LEAD {
+        from = at - SEARCH_LEAD;
+    }
+    let to = end.min(from + SEARCH_LINE);
+    let mut text = String::new();
+    if from > lead {
+        text.push('…');
+    }
+    text.extend(&chars[from..to]);
+    if to < end {
+        text.push('…');
+    }
+    text
 }
 
 /// Whether something that appeared or went at this path can change a list of notes: a `.md`
@@ -791,5 +937,124 @@ mod tests {
         reloaded.remove(&f.id).unwrap();
         assert_eq!(kind(reloaded.resolve_inside(&f.id, "a.md", DOC_EXTS)), Kind::NotFound);
         assert_eq!(reloaded.resolve_inside(&file.id, "c.md", DOC_EXTS).unwrap().rel, "c.md");
+    }
+
+    // ---------- Search in all notes ----------
+
+    fn search(f: &Fixture, id: &str, query: &str, scope: &[&str], skip: &[&str], limit: usize) -> Found {
+        let own = |list: &[&str]| list.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let files = f.store.search_files(id, &own(scope), &own(skip)).unwrap();
+        search_in(&files, &search_query(query).unwrap(), limit)
+    }
+
+    fn search_fixture() -> Fixture {
+        let f = fixture();
+        fs::write(f.root.join("a.md"), "# A\n\nThe Needle is here.\nnothing\n  and a needle again, needle twice\n").unwrap();
+        fs::write(f.root.join("sub/c.md"), "# C\n\nneedle in sub\n").unwrap();
+        fs::write(f.root.join("a.pdf"), "needle in a pdf").unwrap();
+        fs::write(f.root.join("node_modules/pkg/README.md"), "needle in node_modules").unwrap();
+        fs::write(f.root.join(".hidden/h.md"), "needle in a hidden folder").unwrap();
+        fs::write(f.base.join("secret.md"), "needle outside the folder").unwrap();
+        f
+    }
+
+    #[test]
+    fn search_reads_only_the_notes_of_the_source() {
+        let f = search_fixture();
+        let found = search(&f, &f.id, "needle", &[], &[], 200);
+        let places: Vec<(&str, usize)> = found.hits.iter().map(|h| (h.path.as_str(), h.line)).collect();
+        // Not the .pdf, not the symlinks that leave the folder (escape.md, up/), not what the
+        // list of notes skips. One result for a line, whatever the case.
+        assert_eq!(places, [("sub/c.md", 3), ("a.md", 3), ("a.md", 5)]);
+        assert_eq!(found.hits[1].text, "The Needle is here.");
+        assert_eq!(found.hits[2].text, "and a needle again, needle twice");
+        assert!(!found.truncated);
+        assert_eq!(found.files, 3); // sub/c.md, a.md, B.MD
+        assert!(search(&f, &f.id, "outside the folder", &[], &[], 200).hits.is_empty());
+        assert!(search(&f, &f.id, "pdf", &[], &[], 200).hits.is_empty());
+        // A tab in the note is found by a space, as in "Find in note".
+        fs::write(f.root.join("B.MD"), "one\ttwo\n").unwrap();
+        assert_eq!(search(&f, &f.id, "ONE two", &[], &[], 200).hits.len(), 1);
+    }
+
+    #[test]
+    fn search_files_go_through_the_guard() {
+        let f = search_fixture();
+        let files = f.store.search_files(&f.id, &[], &[]).unwrap();
+        assert!(!files.is_empty());
+        for file in &files {
+            assert!(file.file.starts_with(&f.root), "{:?}", file.file);
+            assert!(has_ext(&file.file, DOC_EXTS));
+        }
+        assert_eq!(f.store.search_files("nope", &[], &[]).unwrap_err().kind, Kind::NotFound);
+    }
+
+    #[test]
+    fn search_scope_only_narrows_the_list() {
+        let f = search_fixture();
+        let paths = |found: Found| found.hits.into_iter().map(|h| h.path).collect::<Vec<_>>();
+        assert_eq!(paths(search(&f, &f.id, "needle", &["sub"], &[], 200)), ["sub/c.md"]);
+        assert_eq!(paths(search(&f, &f.id, "needle", &["sub/"], &[], 200)), ["sub/c.md"]);
+        assert_eq!(paths(search(&f, &f.id, "needle", &["a.md"], &[], 200)), ["a.md", "a.md"]);
+        assert_eq!(paths(search(&f, &f.id, "needle", &[], &["a.md"], 200)), ["sub/c.md"]);
+        assert_eq!(paths(search(&f, &f.id, "needle", &["sub"], &["sub/c.md"], 200)), Vec::<String>::new());
+        // A name that only starts the same is another folder.
+        assert!(search(&f, &f.id, "needle", &["su"], &[], 200).hits.is_empty());
+        // Nothing the page names is ever opened: it can only pick from the list.
+        for bad in ["..", "../secret.md", "escape.md", "up", "up/secret.md", "/etc", "a.pdf", ".hidden", "node_modules", ""] {
+            assert!(search(&f, &f.id, "needle", &[bad], &[], 200).hits.is_empty(), "{bad}");
+        }
+        let many: Vec<String> = (0..=MAX_SEARCH_SCOPE).map(|n| format!("f{n}")).collect();
+        assert_eq!(f.store.search_files(&f.id, &many, &[]).unwrap_err().kind, Kind::BadRequest);
+    }
+
+    #[test]
+    fn search_in_a_single_file_reads_that_file_only() {
+        let mut f = search_fixture();
+        let id = f.store.add_file(f.root.join("a.md").to_str().unwrap()).unwrap().id;
+        let found = search(&f, &id, "needle", &[], &[], 200);
+        assert_eq!(found.files, 1);
+        assert!(found.hits.iter().all(|h| h.path == "a.md"));
+        assert_eq!(found.hits.len(), 2);
+    }
+
+    #[test]
+    fn search_stops_at_the_limit_and_says_so() {
+        let f = search_fixture();
+        let lines: String = (0..300).map(|n| format!("needle {n}\n")).collect();
+        fs::write(f.root.join("sub/c.md"), lines).unwrap();
+        let found = search(&f, &f.id, "needle", &[], &[], 1000);
+        assert_eq!(found.hits.len(), MAX_SEARCH_HITS);
+        assert!(found.truncated);
+        let few = search(&f, &f.id, "needle", &[], &[], 3);
+        assert_eq!((few.hits.len(), few.truncated), (3, true));
+        let exact = search(&f, &f.id, "needle 299", &[], &[], 1);
+        assert_eq!((exact.hits.len(), exact.truncated), (1, false));
+    }
+
+    #[test]
+    fn search_refuses_a_query_that_is_too_short_or_too_long() {
+        assert_eq!(search_query("a").unwrap_err().kind, Kind::BadRequest);
+        assert_eq!(search_query("  a  ").unwrap_err().kind, Kind::BadRequest);
+        assert_eq!(search_query(&"x".repeat(MAX_SEARCH_QUERY + 1)).unwrap_err().kind, Kind::BadRequest);
+        assert_eq!(search_query(" Ab ").unwrap(), ['a', 'b']);
+        assert_eq!(search_query("İé").unwrap(), ['İ', 'é']); // a longer lower case stays
+    }
+
+    #[test]
+    fn search_shows_the_part_of_a_long_line_around_the_match() {
+        let f = search_fixture();
+        let line = format!("{}needle{}", "a ".repeat(200), " b".repeat(200));
+        fs::write(f.root.join("a.md"), format!("short\n{line}\n")).unwrap();
+        let found = search(&f, &f.id, "NEEDLE", &["a.md"], &[], 200);
+        let text = &found.hits[0].text;
+        assert_eq!(found.hits[0].line, 2);
+        assert!(text.starts_with('…') && text.ends_with('…'));
+        assert_eq!(text.chars().count(), SEARCH_LINE + 2);
+        assert!(text.contains("needle"));
+        // Characters of several bytes are not cut in two.
+        fs::write(f.root.join("a.md"), format!("{}ñeedle{}\n", "é".repeat(300), "ü".repeat(300))).unwrap();
+        let found = search(&f, &f.id, "ÑEEDLE", &["a.md"], &[], 200);
+        assert!(found.hits[0].text.contains("ñeedle"));
     }
 }

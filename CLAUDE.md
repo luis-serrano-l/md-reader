@@ -186,6 +186,24 @@ file busy".
   does nothing and its click is not acted on. `touch-action: pan-y` on the rows leaves the
   scroll to the browser; `user-select` and `-webkit-touch-callout` keep iOS from selecting
   the name or showing its menu.
+- `public/search.js`: search a text in all notes. `cleanQuery`, `searchText`, `inScope`,
+  `filePaths`, `pieces` and `pickMatch`, pure, tested in `test/search.test.js`: one result
+  for each line that holds the text (case ignored, `fold` of `find.js`), at least 2
+  characters, 200 results (`MAX_HITS`). `app.js` ("Search in all notes") has the dialog
+  (`#mdr-search`, opened by `#mdr-search-open` at the top of the list or Ctrl+Shift+F; the
+  search starts on submit, not while typing): every source, or the folders and files ticked
+  in `#mdr-search-scope` (`search.chosen`, memory only); hidden folders and files are never
+  searched. A local source is searched by Rust: `backend.searchNotes` → the `search_notes`
+  command → `RootStore::search_files` (the store's own walk, each file through
+  `resolve_inside`; what the page names only narrows that list, it is never opened) and
+  `search_in`, with tests in `roots.rs`. Keep the two sets of rules the same. A GitHub
+  source is read by the page (`searchByReading`): a kept note, or `readFresh(root, path,
+  { keep: false })`, which does not push opened notes out of the kept ones; six at a time,
+  300 notes of a source at most (`MAX_NOTES`, said when reached), what was read kept for ten
+  minutes (`searched`, dropped with `dropKept`). No use of GitHub's code search. A new
+  search or closing the dialog abandons the one under way (`search.run`). `openHit` opens
+  the note, puts the text into "Find in note", shows the match that `pickMatch` takes for
+  the result's line (opening a fold) and leaves a step to jump back to.
 - `public/recent.js`: recent notes. `visit`, `without` and `clean`, pure, tested in
   `test/recent.test.js`. `app.js` ("Recent notes") keeps the list in `localStorage`
   (`mdr:recent`, this device only, in both versions) and shows it in a native popover under
@@ -210,8 +228,9 @@ file busy".
   `layout()` and when the desk or the sheet changes size). Where the margin has no room for
   it (a phone held upright) the slot gets `.low` and the arrow goes to the bottom left corner
   of `.main`, into the margin under the text of a page.
-  A jump is a link in a note, a section or a highlight chosen in the right panel, or the
-  first match of a search that moves the note (`find.noted`). Code that jumps calls
+  A jump is a link in a note, a section or a highlight chosen in the right panel, a result
+  of the search in all notes, or the first match of a search that moves the note
+  (`find.noted`). Code that jumps calls
   `noteJump(from)` with `here()` read before anything moved (`jumpSoon()` where the browser
   follows a `#` link itself); a jump that moved nothing leaves no step. Choosing a note in
   the list or in Recent notes is no jump and forgets the stack (`clearJumps()`); a removed
@@ -245,7 +264,7 @@ file busy".
 - `public/github-url.js`: `parseGithubUrl`, `sourceAddress`, `submoduleRepo` and `parseGitmodules`, pure, used
   by `web-backend.js`; lists of good and bad addresses in `test/github.test.js`.
 - `src-tauri/src/lib.rs`: the desktop back end, for what is on this computer. Commands
-  `list_roots`, `add_root`, `add_file`, `remove_root`, `tree`, `read_doc`, `watch_doc`,
+  `list_roots`, `add_root`, `add_file`, `remove_root`, `tree`, `read_doc`, `search_notes`, `watch_doc`,
   `unwatch_doc`, `get_settings`, `save_settings`, `get_github_sources`, `save_github_sources`,
   `github_token`, `set_github_token`, `clear_github_token`, `pick_folder`, `pick_file`,
   `open_external`, `set_fullscreen`; the `mdr://` protocol serves images; a `doc-changed` event tells the page that the open note changed on disk. `tree` also

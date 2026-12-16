@@ -9,7 +9,7 @@ mod token;
 use notify::event::{AccessKind, AccessMode, ModifyKind};
 use notify::{EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 use percent_encoding::percent_decode_str;
-use roots::{default_config_path, may_change_tree, GuardError, Kind, RootInfo, RootStore, Tree, DOC_EXTS, IMAGE_EXTS};
+use roots::{default_config_path, may_change_tree, search_in, search_query, Found, GuardError, Kind, RootInfo, RootStore, Tree, DOC_EXTS, IMAGE_EXTS};
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
 use std::fs;
@@ -227,6 +227,26 @@ fn read_doc(state: State<'_, AppState>, root: String, path: String) -> CommandRe
     Ok(Doc { path: resolved.rel, source: String::from_utf8_lossy(&bytes).into_owned() })
 }
 
+/// Search in all notes: the lines of the notes of one local source that hold `query`. Which
+/// files are read is decided by `RootStore::search_files` (its own list, each file through
+/// the path guard); `paths` and `skip` only narrow that list. The reading is done off the
+/// main thread, with the list of sources unlocked.
+#[tauri::command]
+async fn search_notes(
+    state: State<'_, AppState>,
+    root: String,
+    query: String,
+    paths: Vec<String>,
+    skip: Vec<String>,
+    limit: usize,
+) -> CommandResult<Found> {
+    let needle = search_query(&query).map_err(message)?;
+    let files = state.store.lock().unwrap().search_files(&root, &paths, &skip).map_err(message)?;
+    tauri::async_runtime::spawn_blocking(move || search_in(&files, &needle, limit))
+        .await
+        .map_err(|_| "The search could not be done.".to_string())
+}
+
 /// Sends a `doc-changed` event each time the note is saved. The folder is watched, not the
 /// file, because editors replace the file on save.
 #[tauri::command]
@@ -375,6 +395,7 @@ pub fn run() {
             get_settings,
             save_settings,
             read_doc,
+            search_notes,
             watch_doc,
             unwatch_doc,
             pick_folder,

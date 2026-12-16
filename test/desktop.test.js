@@ -19,6 +19,7 @@ const commands = {
     if (root !== LOCAL) throw 'Unknown folder.';
     return { path, source: '# from disk' };
   },
+  search_notes: (args) => ({ hits: [{ path: 'local.md', line: 1, text: '# from disk' }], truncated: false, files: 1, args }),
   remove_root: () => null,
   watch_doc: () => null,
   unwatch_doc: () => null,
@@ -123,4 +124,17 @@ test('desktop: a change in the folders of a local source names that source to th
   backend.watchTrees((id) => changed.push(id));
   listeners['tree-changed']({ payload: { root: LOCAL } });
   assert.deepEqual(changed, [LOCAL]);
+});
+
+test('desktop: a search goes to Rust for a local source only', async () => {
+  const { backend } = await import('../public/backend.js');
+  const found = await backend.searchNotes(LOCAL, 'disk', { paths: ['sub'], skip: ['sub/x.md'], limit: 7 });
+  assert.deepEqual(found.hits, [{ path: 'local.md', line: 1, text: '# from disk' }]);
+  assert.deepEqual(found.args, { root: LOCAL, query: 'disk', paths: ['sub'], skip: ['sub/x.md'], limit: 7 });
+  assert.deepEqual((await backend.searchNotes(LOCAL, 'disk')).args, { root: LOCAL, query: 'disk', paths: [], skip: [], limit: 200 });
+  const root = await backend.addGithub('octo/notes', 'docs');
+  calls.length = 0;
+  await assert.rejects(backend.searchNotes(root.id, 'disk'), /GitHub/);
+  assert.ok(!calls.includes('search_notes'));
+  await backend.removeRoot(root.id);
 });

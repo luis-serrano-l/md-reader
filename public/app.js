@@ -6,6 +6,7 @@ import { paginate, currentPage } from './pages.js';
 import { icon, setIcon, fillIcons } from './icons.js';
 import { isRef } from './github-url.js'; // `sourceAddress` too, when Print comes back (noteAddress)
 import { findMatches } from './find.js';
+import { MAX_HITS, MAX_NOTES, cleanQuery, searchText, inScope, filePaths, pieces, pickMatch } from './search.js';
 import { clean, visit, without } from './recent.js';
 import {
   clean as cleanFolders, setOpen, prune as pruneFolders, filterTree, setHidden, pruneHidden, withoutHidden, hiddenAmong,
@@ -612,9 +613,13 @@ function keepDoc(root, path, file) {
 }
 function dropKept(root) {
   for (const key of [...keptDocs.keys()]) if (key.startsWith(`${root}\n`)) keptDocs.delete(key);
+  dropSearched(root);
 }
-async function readFresh(root, path) {
+// `keep`: false for a note that is only read (the search in all notes): it does not push the
+// notes that were opened out of the kept ones, but a kept copy of it is brought up to date.
+async function readFresh(root, path, { keep = true } = {}) {
   const file = await backend.readDoc(root, path);
+  if (!keep && !keptDocs.has(keptKey(root, path))) return file;
   if (state.roots.some((r) => r.id === root)) keepDoc(root, path, file); // not of a source removed meanwhile
   return file;
 }
@@ -1470,16 +1475,20 @@ function buildSettingsForm() {
   // A click outside closes it: `closedby="any"` in index.html, and by hand where a browser
   // does not know the attribute (Safari, WebKitGTK). A click on the backdrop has the dialog
   // itself as target; the place tells it from a click on the dialog's own padding.
-  if (!('closedBy' in HTMLDialogElement.prototype)) {
-    dialog.addEventListener('click', (event) => {
-      if (event.target !== dialog) return;
-      const box = dialog.getBoundingClientRect();
-      const inside = event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
-      if (!inside) dialog.close();
-    });
-  }
+  closeOnOutside(dialog);
   $('mdr-settings-reset').addEventListener('click', () => changeSettings({ ...DEFAULTS, colors: {} }));
   $('mdr-settings-form').addEventListener('submit', (event) => event.preventDefault());
+}
+
+// For a dialog with `closedby="any"`: the same where a browser does not know the attribute.
+function closeOnOutside(dialog) {
+  if ('closedBy' in HTMLDialogElement.prototype) return;
+  dialog.addEventListener('click', (event) => {
+    if (event.target !== dialog) return;
+    const box = dialog.getBoundingClientRect();
+    const inside = event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom;
+    if (!inside) dialog.close();
+  });
 }
 
 async function loadSettings() {
@@ -1707,7 +1716,8 @@ function runFind({ keep = false } = {}) {
 }
 
 // `focus`: false leaves the field alone, so a touch screen does not bring up its keyboard.
-function openFind({ focus = true } = {}) {
+// `run`: false leaves the searching to the caller (a result of the search in all notes).
+function openFind({ focus = true, run = true } = {}) {
   if (!state.current) return;
   if (isFull()) app.classList.add('chrome'); // the bar, over the note
   bar.classList.add('finding');
@@ -1720,7 +1730,7 @@ function openFind({ focus = true } = {}) {
   find.open = true;
   find.current = -1;
   find.noted = false;
-  runFind();
+  if (run) runFind();
 }
 function closeFind() {
   if (!find.open) return;
@@ -1751,6 +1761,289 @@ findInput.addEventListener('keydown', (event) => {
     closeFind();
   }
 });
+
+// ---------- Search in all notes ----------
+// A dialog, opened by the button at the top of the list of notes or Ctrl+Shift+F: a text is
+// looked for in every source, or in the folders and files chosen there. The search starts
+// with Enter or its button, not while typing: for a GitHub source every note is read. Hidden
+// folders and files are never searched. The rules are in search.js.
+//   Local source (desktop app): `backend.searchNotes`, a Tauri command. Rust reads its own
+//   list of notes, each through the path guard; the page only says which folders and files.
+//   GitHub source (both versions): the page reads each note as it reads one to show it (a
+//   kept copy, or readFresh), six at a time and at most MAX_NOTES of a source, and searches
+//   the text. What was read is kept for ten minutes, so the next search is quick.
+// A result names its note and shows the line. Choosing one opens the note at that line with
+// the text in "Find in note", and counts as a jump ("Jump back").
+const searchDialog = $('mdr-search');
+const searchInput = $('mdr-search-input');
+const searchScope = $('mdr-search-scope');
+const searchStatus = $('mdr-search-status');
+const searchResults = $('mdr-search-results');
+const searchCount = $('mdr-search-count');
+// `run`: the number of the search under way; another one, or closing, abandons it.
+// `chosen`: source -> the folders and files ticked ('' is the whole source); memory only.
+const search = { run: 0, busy: false, everywhere: true, chosen: new Map(), query: '' };
+const SEARCH_KEEP_MS = 10 * 60 * 1000;
+const SEARCH_KEEP_CHARS = 21_000_000;
+const searched = new Map(); // source and path -> { source, at }: what a search read
+let searchedChars = 0;
+function dropSearched(root) {
+  for (const [key, entry] of [...searched]) {
+    if (root !== undefined && !key.startsWith(`${root}\n`)) continue;
+    searchedChars -= entry.source.length;
+    searched.delete(key);
+  }
+}
+// The text of a note of a GitHub source, for a search.
+async function noteText(root, path) {
+  const key = keptKey(root, path);
+  const kept = keptDocs.get(key);
+  if (kept) return kept.source;
+  const had = searched.get(key);
+  if (had && Date.now() - had.at < SEARCH_KEEP_MS) return had.source;
+  const { source } = await readFresh(root, path, { keep: false });
+  if (had) searchedChars -= had.source.length;
+  searched.set(key, { source, at: Date.now() });
+  searchedChars += source.length;
+  if (searchedChars > SEARCH_KEEP_CHARS) dropSearched();
+  return source;
+}
+// Searches a source by reading its notes: { hits, truncated, files, failed, cut }, or null
+// when the search was abandoned meanwhile.
+async function searchByReading(root, query, scope, skip, limit, run, progress) {
+  const tree = root.tree ?? (await backend.tree(root.id));
+  const all = filePaths(tree.nodes).filter((path) => inScope(path, scope, skip));
+  const paths = all.slice(0, MAX_NOTES);
+  const texts = new Array(paths.length);
+  let next = 0;
+  let done = 0;
+  let failed = 0;
+  const worker = async () => {
+    while (next < paths.length && run === search.run) {
+      const index = next;
+      next += 1;
+      try {
+        texts[index] = await noteText(root.id, paths[index]);
+      } catch {
+        failed += 1;
+      }
+      done += 1;
+      if (run === search.run) progress(done, paths.length);
+    }
+  };
+  await Promise.all(Array.from({ length: 6 }, worker));
+  if (run !== search.run) return null;
+  const found = { hits: [], truncated: false, files: paths.length - failed, failed, cut: all.length > paths.length };
+  for (let index = 0; index < paths.length; index += 1) {
+    if (texts[index] === undefined) continue;
+    const { hits, truncated } = searchText(texts[index], query, limit - found.hits.length);
+    for (const hit of hits) found.hits.push({ path: paths[index], ...hit });
+    if (truncated) {
+      found.truncated = true;
+      break;
+    }
+  }
+  return found;
+}
+
+function showSearchMode() {
+  $('mdr-search-all').setAttribute('aria-pressed', String(search.everywhere));
+  $('mdr-search-chosen').setAttribute('aria-pressed', String(!search.everywhere));
+  searchScope.hidden = search.everywhere;
+}
+// The sources, folders and files to choose from, each with a box. Folders start closed. A
+// ticked folder ticks what is in it (syncScope).
+function drawScope() {
+  const branch = (rootId, nodes) =>
+    el('ul', {}, nodes.map((node) => {
+      const box = el('input', { type: 'checkbox' });
+      box.dataset.root = rootId;
+      box.dataset.path = node.path;
+      const label = el('label', {}, [box, el('span', { className: 'scope-name', textContent: node.name })]);
+      if (node.type !== 'dir') return el('li', {}, [label]);
+      return el('li', {}, [el('details', {}, [el('summary', {}, [label]), branch(rootId, node.children)])]);
+    }));
+  searchScope.replaceChildren(
+    ...state.roots.filter((root) => !root.missing).map((root) => {
+      const box = el('input', { type: 'checkbox' });
+      box.dataset.root = root.id;
+      box.dataset.path = '';
+      const label = el('label', {}, [box, el('span', { className: 'scope-name scope-source', textContent: root.name })]);
+      const nodes = root.tree ? withoutHidden(root.tree.nodes, hiddenPaths(root.id)) : [];
+      if (!nodes.length || root.kind === 'file') return el('li', {}, [label]);
+      return el('li', {}, [el('details', {}, [el('summary', {}, [label]), branch(root.id, nodes)])]);
+    }),
+  );
+  // A source that was removed, a folder that is gone: no longer chosen.
+  for (const [id, paths] of [...search.chosen]) {
+    const there = new Set([...searchScope.querySelectorAll('input')].filter((box) => box.dataset.root === id).map((box) => box.dataset.path));
+    for (const path of [...paths]) if (!there.has(path)) paths.delete(path);
+    if (!paths.size) search.chosen.delete(id);
+  }
+  syncScope();
+  // The sources are open, and so is every folder with something ticked in it.
+  for (const fold of searchScope.querySelectorAll(':scope > li > details')) fold.open = true;
+  for (const box of searchScope.querySelectorAll('input:checked:not(:disabled)')) {
+    for (let fold = box.closest('li').parentElement.closest('details'); fold; fold = fold.parentElement.closest('details')) fold.open = true;
+  }
+}
+function syncScope() {
+  for (const box of searchScope.querySelectorAll('input')) {
+    const paths = search.chosen.get(box.dataset.root);
+    const path = box.dataset.path;
+    const above = !!paths && [...paths].some((p) => p !== path && (p === '' || path.startsWith(`${p}/`)));
+    box.checked = above || !!paths?.has(path);
+    box.disabled = above; // ticked through its folder
+  }
+}
+searchScope.addEventListener('change', (event) => {
+  const { root, path } = event.target.dataset;
+  if (root === undefined) return;
+  const paths = search.chosen.get(root) ?? new Set();
+  if (event.target.checked) {
+    // What is below it is now ticked through it.
+    for (const other of [...paths]) if (path === '' || other.startsWith(`${path}/`)) paths.delete(other);
+    paths.add(path);
+  } else paths.delete(path);
+  if (paths.size) search.chosen.set(root, paths);
+  else search.chosen.delete(root);
+  syncScope();
+});
+
+function openSearch() {
+  if (searchDialog.open) return;
+  showSearchMode();
+  drawScope();
+  searchDialog.showModal();
+  searchInput.focus();
+  searchInput.select();
+}
+function setSearchBusy(busy) {
+  search.busy = busy;
+  $('mdr-search-go').textContent = busy ? 'Stop' : 'Search';
+}
+function stopSearch() {
+  if (!search.busy) return;
+  search.run += 1;
+  setSearchBusy(false);
+  searchStatus.textContent = 'The search was stopped.';
+}
+// One note's results, under its name and where it is.
+function showHits(root, path, hits, query) {
+  const parts = path.split('/');
+  const name = parts.pop();
+  const where = root.kind === 'file' ? root.name : [root.name, ...parts].join(' / ');
+  const list = el('ul', {}, hits.map((hit) => {
+    const text = el('span', { className: 'search-text' }, pieces(hit.text, query).map((piece) => (piece.match ? el('mark', { textContent: piece.text }) : piece.text)));
+    const button = el('button', { type: 'button', className: 'search-hit', title: `Open ${name} at line ${hit.line}` }, [
+      el('span', { className: 'search-line', textContent: String(hit.line) }),
+      text,
+    ]);
+    button.addEventListener('click', () => openHit(root.id, path, hit.text, query));
+    return el('li', {}, [button]);
+  }));
+  searchResults.append(el('section', { className: 'search-note' }, [
+    el('h3', {}, [el('span', { textContent: name }), el('span', { className: 'search-where', textContent: where })]),
+    list,
+  ]));
+}
+async function runSearch() {
+  const { query, error } = cleanQuery(searchInput.value);
+  search.run += 1;
+  const run = search.run;
+  searchResults.replaceChildren();
+  searchCount.textContent = '';
+  if (error) return void (searchStatus.textContent = error);
+  const sources = state.roots.filter((root) => !root.missing && (search.everywhere || search.chosen.has(root.id)));
+  if (!sources.length) {
+    return void (searchStatus.textContent = search.everywhere ? 'There are no notes to search yet.' : 'Tick the folders and files to search first.');
+  }
+  search.query = query;
+  setSearchBusy(true);
+  let left = MAX_HITS;
+  let total = 0;
+  let notes = 0;
+  let more = false;
+  const said = [];
+  for (const root of sources) {
+    if (left <= 0) {
+      more = true; // not looked at: there may be more
+      break;
+    }
+    const chosen = search.everywhere ? [] : [...search.chosen.get(root.id)];
+    const scope = chosen.includes('') ? [] : chosen;
+    const skip = hiddenPaths(root.id);
+    searchStatus.textContent = `Searching ${root.name}…`;
+    let found;
+    try {
+      found = root.github || !backend.searchNotes
+        ? await searchByReading(root, query, scope, skip, left, run, (done, of) => {
+            searchStatus.textContent = `Searching ${root.name}: ${done} of ${of} notes read…`;
+          })
+        : await backend.searchNotes(root.id, query, { paths: scope, skip, limit: left });
+    } catch (err) {
+      if (run !== search.run) return;
+      said.push(`${root.name} could not be searched: ${err.message}`);
+      continue;
+    }
+    if (run !== search.run || !found) return;
+    if (found.failed) said.push(`${found.failed} ${found.failed === 1 ? 'note' : 'notes'} of ${root.name} could not be read.`);
+    if (found.cut) said.push(`Only the first ${MAX_NOTES} notes of ${root.name} were searched: choose folders to search the others.`);
+    more ||= found.truncated;
+    notes += found.files;
+    left -= found.hits.length;
+    total += found.hits.length;
+    const byNote = new Map();
+    for (const hit of found.hits) byNote.set(hit.path, [...(byNote.get(hit.path) ?? []), hit]);
+    for (const [path, hits] of byNote) showHits(root, path, hits, query);
+    searchCount.textContent = `${total} ${total === 1 ? 'result' : 'results'}`;
+  }
+  setSearchBusy(false);
+  const summary = total
+    ? `${total} ${total === 1 ? 'line' : 'lines'} in ${searchResults.children.length} ${searchResults.children.length === 1 ? 'note' : 'notes'}, of ${notes} searched.`
+    : `Nothing found in ${notes} ${notes === 1 ? 'note' : 'notes'}.`;
+  if (more) said.unshift(`Only the first ${MAX_HITS} results are shown: there are more.`);
+  searchStatus.textContent = [summary, ...said].join(' ');
+}
+// A result was chosen: the note opens at that line, with the text in "Find in note".
+async function openHit(rootId, path, line, query) {
+  const from = here();
+  const other = state.current?.root !== rootId || state.current?.path !== path;
+  searchDialog.close();
+  if (isNarrow()) showPanel('sidebar', false);
+  app.classList.remove('list'); // the list shown over a note in full screen
+  if (other) {
+    noteJump(from, { left: true });
+    await openDoc(rootId, path, { push: true });
+    if (state.current?.root !== rootId || state.current?.path !== path) return; // it could not be opened
+  }
+  await layoutQueue;
+  findInput.value = query;
+  openFind({ focus: false, run: false });
+  find.noted = true; // the step back is left here, not by the search in the note
+  runFind({ keep: true });
+  const blocks = find.ranges.map((range) => range.startContainer.parentElement?.closest(FIND_BLOCKS)?.textContent ?? '');
+  const index = pickMatch(blocks, line, query);
+  if (index >= 0) await showMatch(index);
+  if (!other) noteJump(from);
+}
+$('mdr-search-open').addEventListener('click', openSearch);
+$('mdr-search-close').addEventListener('click', () => searchDialog.close());
+$('mdr-search-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  if (search.busy) stopSearch();
+  else runSearch();
+});
+$('mdr-search-all').addEventListener('click', () => {
+  search.everywhere = true;
+  showSearchMode();
+});
+$('mdr-search-chosen').addEventListener('click', () => {
+  search.everywhere = false;
+  showSearchMode();
+});
+searchDialog.addEventListener('close', stopSearch); // the results stay for the next time
+closeOnOutside(searchDialog);
 
 // ---------- Checkboxes ----------
 // The boxes of a task list can be ticked and unticked. The note is never changed, so a box
@@ -2377,6 +2670,13 @@ document.addEventListener('keydown', (event) => {
     if (event.key === '0') setZoom(1);
     else if (event.key === '-') zoomOut();
     else zoomIn();
+    return;
+  }
+  // Ctrl+Shift+F: the search in all notes.
+  if ((event.ctrlKey || event.metaKey) && !event.altKey && event.shiftKey && (event.key === 'f' || event.key === 'F')) {
+    if (document.querySelector('dialog[open]')) return;
+    event.preventDefault();
+    openSearch();
     return;
   }
   // Ctrl+F: the search field. In a browser, once more from the field gives the browser's own.

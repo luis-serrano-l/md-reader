@@ -20,6 +20,7 @@
     <aside class="sidebar" id="mdr-sidebar" aria-label="Sources">
       <div class="sidebar-head">
         <span class="brand">md-reader</span>
+        <button type="button" class="icon-btn" id="mdr-search-open" data-icon="search-notes" title="Search a text in all notes (Ctrl+Shift+F)" aria-label="Search a text in all notes"></button>
         <button type="button" class="icon-btn add-btn" id="mdr-add" data-icon="folders" title="Add notes to read" aria-label="Add notes to read"></button>
       </div>
       <search class="note-filter">
@@ -122,6 +123,27 @@
         <button type="button" class="btn" id="mdr-github-cancel">Cancel</button>
         <button type="button" class="btn" id="mdr-github-back" hidden>Back</button>
         <button type="submit" class="btn primary" id="mdr-github-add">Next</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="picker search" id="mdr-search" closedby="any" aria-labelledby="mdr-search-title">
+    <form class="picker-form" id="mdr-search-form">
+      <h2 id="mdr-search-title">Search in all notes</h2>
+      <div class="picker-path">
+        <input id="mdr-search-input" type="text" aria-label="Text to look for" placeholder="Text to look for" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+        <button type="submit" class="btn primary" id="mdr-search-go">Search</button>
+      </div>
+      <div class="segmented" role="group" aria-label="Where to look">
+        <button type="button" id="mdr-search-all" aria-pressed="true">Every source</button>
+        <button type="button" id="mdr-search-chosen" aria-pressed="false">Chosen folders and files</button>
+      </div>
+      <ul class="search-scope" id="mdr-search-scope" aria-label="Folders and files to search" hidden></ul>
+      <p class="picker-help" id="mdr-search-status" role="status"></p>
+      <div class="search-results" id="mdr-search-results"></div>
+      <div class="picker-actions">
+        <span class="picker-count" id="mdr-search-count"></span>
+        <button type="button" class="btn" id="mdr-search-close">Close</button>
       </div>
     </form>
   </dialog>

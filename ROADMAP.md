@@ -32,13 +32,6 @@ desktop program, not a second back end.
 
 ## Wanted next
 
-### The list of notes
-
-**Search a text in all notes.** In every source by default, or in chosen folders and files.
-Local sources need a new command that goes through the path guard; GitHub sources need every
-note read (the kept notes help) or GitHub's own code search, which wants a token and only
-knows the default branch.
-
 ### A server
 
 This project has none, by rule. A server is a decision to take first, and probably a second
@@ -116,6 +109,12 @@ notes once and publishes plain pages.
 - Folders closed by default in the desktop app's window, and with a local source whose
   folders change on disk (tried in Chrome with a made-up GitHub source, at desktop and phone
   size).
+- The search in all notes, in the desktop app's window (its fields cannot be typed into
+  from the accessibility interface) and on a real phone. Tried: the Rust side in its tests;
+  the dialog in Chrome at desktop and phone size, against a made-up GitHub source, and with
+  a stand-in for Tauri for a local source. Not tried: a real local folder searched from the
+  window, a GitHub source with hundreds of notes or with a token (each note is one request),
+  and a source with more than 300 notes.
 - Folded text in the desktop app's window (WebKitGTK) and on a real iPhone or iPad: tried in
   Chrome only, at desktop and phone size, in both views (opening and closing, the pages cut
   again, a search match, a highlight and a section of the outline inside a closed fold, the

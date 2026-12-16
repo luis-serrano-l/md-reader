@@ -19,6 +19,12 @@
 //   removeRoot(id)
 //   tree(rootId)               -> { nodes, truncated }
 //   readDoc(rootId, path)      -> { path, source }
+//   searchNotes(rootId, query, { paths, skip, limit })
+//                              -> desktop only, local sources only: { hits: [{ path, line, text }],
+//                                 truncated, files }, the lines of its notes that hold `query`.
+//                                 `paths` (folders and files; none = every note) and `skip`
+//                                 only narrow the back end's own list of notes. The notes of
+//                                 a GitHub source are read by the page (app.js, search.js)
 //   assetUrl(rootId, path)     -> URL of an image inside the folder
 //   fillImages(container)      -> promise; gives the images of a private repository their
 //                                 addresses where no service worker does
@@ -51,6 +57,7 @@ function tauriBackend({ core, event }) {
     removeRoot: (id) => call('remove_root', { id }),
     tree: (root) => call('tree', { root }),
     readDoc: (root, path) => call('read_doc', { root, path }),
+    searchNotes: (root, query, { paths = [], skip = [], limit = 200 } = {}) => call('search_notes', { root, query, paths, skip, limit }),
     // Served by the app's own "mdr" protocol, which applies the same folder guard.
     assetUrl: (root, path) => core.convertFileSrc(`${root}/${path}`, 'mdr'),
     watch(root, path, onChange) {
@@ -118,6 +125,11 @@ function desktopBackend(tauri) {
     removeRoot: (id) => of(id).removeRoot(id),
     tree: (id) => of(id).tree(id),
     readDoc: (id, path) => of(id).readDoc(id, path),
+    // Rust knows the local sources only, and reads nothing for another.
+    searchNotes: async (id, query, options) => {
+      if (github.has(id)) throw new Error('A GitHub source is searched by the page.');
+      return local.searchNotes(id, query, options);
+    },
     assetUrl: (id, path) => of(id).assetUrl(id, path),
     watch: (id, path, onChange) => of(id).watch(id, path, onChange),
   };
