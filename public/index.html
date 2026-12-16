@@ -188,7 +188,11 @@
       <div class="settings-grid" id="mdr-set-colors"></div>
       <p class="picker-error" id="mdr-settings-error" role="alert"></p>
       <div class="picker-actions">
+        <!-- Print is switched off: it was not used, and what it exports does not fit the borders
+             of the page (see ROADMAP.md). The button is kept here so it can come back, with
+             its code in app.js ("Print").
         <button type="button" class="btn" id="mdr-print" title="Print the note, or save it as a PDF from the print dialog" disabled>Print</button>
+        -->
         <span class="picker-count"></span>
         <button type="button" class="btn" id="mdr-settings-reset">Back to the study look</button>
         <button type="button" class="btn primary" id="mdr-settings-close">Done</button>
@@ -196,7 +200,9 @@
     </form>
   </dialog>
 
-  <!-- The home-screen app on an iPhone or iPad cannot print: the note is handed to Safari. -->
+  <!-- Print is switched off (see the note at the Print button above). This dialog went with
+       it: the home-screen app on an iPhone or iPad cannot print, so the note was handed to
+       Safari.
   <dialog class="picker ask" id="mdr-print-safari" aria-labelledby="mdr-print-safari-title">
     <form method="dialog" class="picker-form">
       <h2 id="mdr-print-safari-title">Print in Safari</h2>
@@ -210,6 +216,7 @@
       </div>
     </form>
   </dialog>
+  -->
 
   <script src="vendor/markdown-it.min.js"></script>
   <script src="vendor/markdown-it-task-lists.min.js"></script>

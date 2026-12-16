@@ -142,7 +142,7 @@ file busy".
   source's) as the item's text without white space and its number among the items with that
   text. A reminder that the file now agrees with, or whose item is gone, is dropped.
   `applyChecks()` runs in `layout()`: code that rebuilds the sheet outside it must call it
-  too (`beforeprint` does: they are printed as on screen). An item cut by a page goes on in an
+  too. An item cut by a page goes on in an
   `li.cont` without a box (`noteBoxes()`).
 - `public/recent.js`: recent notes. `visit`, `without` and `clean`, pure, tested in
   `test/recent.test.js`. `app.js` ("Recent notes") keeps the list in `localStorage`
@@ -243,17 +243,18 @@ file busy".
   scroll snap. `readingPlace()`, `showPlace()`, `turnPage()` and `updateSpy()`
   each have a book branch; a new helper that scrolls needs one too.
   `.app.reading` rules name every `no-sidebar`/`no-outline` combination to win over them.
-- Zoom and print are in the settings dialog (`#mdr-settings`), not in the bar. `printDoc()`
-  calls `window.print()` in the click itself, with no `await` before it (Safari on an iPad
-  drops a print that does not follow the tap at once); the waiting for images is done by
-  `preparePrint()` when the dialog opens, and `beforeprint` rebuilds a paged note as one sheet.
-  The home-screen app on an iPhone or iPad (`homeApp`: `navigator.standalone`) cannot print:
-  iOS ignores `print()` there, with no event and no error. The button then reads "Print in
-  Safari" and opens `#mdr-print-safari`, which offers the note's address (`noteAddress()`) as
-  an `x-safari-https:` link and to copy. Safari has its own storage, so the address carries
-  the source's address on GitHub (`src`, from `sourceAddress` in `github-url.js`; never the
-  token): `start()` puts it into the "Add from GitHub" dialog, the user adds it, and
-  `addGithub()` then opens the note that was asked for (`pending`). The link itself adds nothing.
+- Zoom is in the settings dialog (`#mdr-settings`), not in the bar.
+- Print is switched off: it was not used, and what it exports does not fit the borders of the
+  page. The button and the `#mdr-print-safari` dialog are commented out in `index.html`, and
+  `printDoc()`, `preparePrint()`, `noteAddress()`, `printInSafari()` and the `beforeprint` /
+  `afterprint` rebuild in `app.js` ("Print"), each with a note: commented out, not deleted, so
+  it can come back (the export has to fit the borders first). The print rules in `study.css`
+  and `app.css` stay active, since the browser's own print command still uses them; it prints
+  the note as it is on screen. `homeApp` (`navigator.standalone`) stays, for `.home-app` in
+  `app.css`. The receiving side of a "Print in Safari" link stays too: an address may carry
+  the source's address on GitHub (`src`; never the token), `start()` puts it into the "Add
+  from GitHub" dialog, the user adds it, and `addGithub()` then opens the note that was asked
+  for (`pending`). The link itself adds nothing.
   Each page's footer reads "3 of 12" (`.page::after` in `study.css`; the total is the page's
   `data-total`, set by `paginate()`).
 - Copy buttons of code blocks (`addCopyButtons()` in `app.js`) are added to the note's DOM, never
@@ -274,8 +275,9 @@ file busy".
   `~/notes/final-exam-prep/notes/p3l1-scheduling-study.pdf`, with a headless Chrome
   screenshot. The page keeps a live-reload connection open, so pass `--timeout=6000` to Chrome
   instead of `--virtual-time-budget`, which never finishes.
-- Printing: `Page.printToPDF` through the Chrome DevTools protocol (plain `--print-to-pdf`
-  prints before the note is rendered). The page margins are painted by `@page` margin boxes.
+- Printing (the browser's own command; the app's button is switched off): `Page.printToPDF`
+  through the Chrome DevTools protocol (plain `--print-to-pdf` prints before the note is
+  rendered). The page margins are painted by `@page` margin boxes.
 - Web version: `npm run web` and open `http://localhost:4747` in Chrome (localhost counts as
   a secure origin, so the service worker runs). For tablet and phone sizes use device emulation
   (`Emulation.setDeviceMetricsOverride` through the DevTools protocol), not the window size.

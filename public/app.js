@@ -4,7 +4,7 @@ import { backend } from './backend.js';
 import { createRenderer } from './render.js';
 import { paginate, currentPage } from './pages.js';
 import { icon, setIcon, fillIcons } from './icons.js';
-import { isRef, sourceAddress } from './github-url.js';
+import { isRef } from './github-url.js'; // `sourceAddress` too, when Print comes back (noteAddress)
 import { findMatches } from './find.js';
 import { clean, visit, without } from './recent.js';
 import { samePlace, push as pushJump, pop as popJump, withoutRoot } from './jumps.js';
@@ -1140,7 +1140,7 @@ function buildSettingsForm() {
   }
   $('mdr-settings-open').addEventListener('click', () => {
     fillSettingsForm();
-    preparePrint();
+    // preparePrint(); // Print is switched off: see "Print" below
     $('mdr-settings').showModal();
   });
   $('mdr-settings-close').addEventListener('click', () => $('mdr-settings').close());
@@ -1159,93 +1159,106 @@ async function loadSettings() {
 }
 
 // ---------- Print ----------
-// The button sits in the "View, fonts and colours" panel. print() is called in the click
-// itself, with nothing awaited before it: Safari on an iPad drops a print that does not
-// follow the tap at once. So the waiting is done when the panel opens: images load lazily,
-// the ones not scrolled to yet are fetched then, and the button is disabled until they are
-// there. The printer cuts its own pages: "beforeprint" puts a note in pages view on one sheet.
+// SWITCHED OFF. Print was not used, and what it exports does not fit the borders of the page
+// (ROADMAP.md, "The settings dialog"). Its button left the dialog (index.html) and the code
+// below is commented out, not deleted, so it can come back; the export has to fit the borders
+// first. The print rules in study.css and app.css stay: the browser's own print command
+// (Ctrl+P) still uses them.
 //
-// The home-screen app on an iPhone or iPad (`homeApp`) cannot print: iOS ignores print()
-// there, with no event and no error. The button then offers the note's address for Safari,
-// which prints. Safari keeps its own list of sources, so the address carries the source's
-// (`src`, never the token): see "Start".
+// What it did:
+// // The button sits in the "View, fonts and colours" panel. print() is called in the click
+// // itself, with nothing awaited before it: Safari on an iPad drops a print that does not
+// // follow the tap at once. So the waiting is done when the panel opens: images load lazily,
+// // the ones not scrolled to yet are fetched then, and the button is disabled until they are
+// // there. The printer cuts its own pages: "beforeprint" puts a note in pages view on one sheet.
+// //
+// // The home-screen app on an iPhone or iPad (`homeApp`) cannot print: iOS ignores print()
+// // there, with no event and no error. The button then offers the note's address for Safari,
+// // which prints. Safari keeps its own list of sources, so the address carries the source's
+// // (`src`, never the token): see "Start".
 const homeApp = navigator.standalone === true;
 // iOS 26 blurs the top of a home-screen app under the status bar; app.css keeps the bar's
 // buttons below that band (`.home-app`).
 if (homeApp) document.documentElement.classList.add('home-app');
-let printReady = 0;
-function preparePrint() {
-  const button = $('mdr-print');
-  const turn = ++printReady;
-  button.disabled = true;
-  if (homeApp) {
-    button.textContent = 'Print in Safari';
-    button.title = 'The home-screen app cannot print: open the note in Safari';
-    button.disabled = !state.current;
-    return;
-  }
-  if (!state.current || typeof window.print !== 'function') return;
-  whenImagesLoaded(sheet, 5000).then(() => {
-    if (turn === printReady) button.disabled = false;
-  });
-}
-function printDoc() {
-  if (!state.current) return;
-  $('mdr-settings').close();
-  if (homeApp) printInSafari();
-  else window.print();
-}
-// The address of the open note for another browser, with the address of its source on GitHub.
-function noteAddress() {
-  const { root, path } = state.current;
-  const url = new URL(docUrl(root, path), location.href);
-  const info = state.roots.find((r) => r.id === root);
-  const src = info?.github ? sourceAddress({ ...info.github, kind: info.kind }) : '';
-  if (src) url.searchParams.set('src', src);
-  return url.href;
-}
-function printInSafari() {
-  const address = noteAddress();
-  // "x-safari-https://…" opens Safari itself; a plain link would stay in the home-screen app.
-  $('mdr-print-safari-link').href = `x-safari-${address}`;
-  $('mdr-print-safari-state').textContent = '';
-  $('mdr-print-safari').showModal();
-}
-$('mdr-print-safari-copy').addEventListener('click', async () => {
-  const said = $('mdr-print-safari-state');
-  try {
-    await copyText(noteAddress());
-    said.textContent = 'Copied. Paste it into Safari.';
-  } catch {
-    said.textContent = 'The address could not be copied.';
-  }
-});
-$('mdr-print').addEventListener('click', printDoc);
-window.addEventListener('beforeprint', () => {
-  clearFindMarks();
-  hideMarkBar();
-  clearMarkPaint(); // highlights are not printed
-  // The sheet is rebuilt at once: nothing can be waited for here.
-  if (sheet.classList.contains('paged')) {
-    const place = readingPlace();
-    // The pictures already loaded go into the new sheet: one made now would have to load
-    // again (or get its address, in a private repository), and the print does not wait.
-    const loaded = [...sheet.querySelectorAll('img')];
-    showContinuous();
-    applyChecks(); // printed as they are on screen
-    const fresh = [...sheet.querySelectorAll('img')];
-    if (fresh.length === loaded.length) fresh.forEach((img, i) => img.replaceWith(loaded[i]));
-    showPlace(place);
-  }
-  for (const img of sheet.querySelectorAll('img')) img.loading = 'eager';
-});
-window.addEventListener('afterprint', () => {
-  if (state.paged && !sheet.classList.contains('paged')) relayout();
-  else {
-    applyMarks();
-    if (find.open) runFind({ keep: true });
-  }
-});
+// Switched off with Print (see above): the button's state, the click, the note's address
+// for Safari and the "Print in Safari" dialog.
+// let printReady = 0;
+// function preparePrint() {
+//   const button = $('mdr-print');
+//   const turn = ++printReady;
+//   button.disabled = true;
+//   if (homeApp) {
+//     button.textContent = 'Print in Safari';
+//     button.title = 'The home-screen app cannot print: open the note in Safari';
+//     button.disabled = !state.current;
+//     return;
+//   }
+//   if (!state.current || typeof window.print !== 'function') return;
+//   whenImagesLoaded(sheet, 5000).then(() => {
+//     if (turn === printReady) button.disabled = false;
+//   });
+// }
+// function printDoc() {
+//   if (!state.current) return;
+//   $('mdr-settings').close();
+//   if (homeApp) printInSafari();
+//   else window.print();
+// }
+// // The address of the open note for another browser, with the address of its source on GitHub.
+// function noteAddress() {
+//   const { root, path } = state.current;
+//   const url = new URL(docUrl(root, path), location.href);
+//   const info = state.roots.find((r) => r.id === root);
+//   const src = info?.github ? sourceAddress({ ...info.github, kind: info.kind }) : '';
+//   if (src) url.searchParams.set('src', src);
+//   return url.href;
+// }
+// function printInSafari() {
+//   const address = noteAddress();
+//   // "x-safari-https://…" opens Safari itself; a plain link would stay in the home-screen app.
+//   $('mdr-print-safari-link').href = `x-safari-${address}`;
+//   $('mdr-print-safari-state').textContent = '';
+//   $('mdr-print-safari').showModal();
+// }
+// $('mdr-print-safari-copy').addEventListener('click', async () => {
+//   const said = $('mdr-print-safari-state');
+//   try {
+//     await copyText(noteAddress());
+//     said.textContent = 'Copied. Paste it into Safari.';
+//   } catch {
+//     said.textContent = 'The address could not be copied.';
+//   }
+// });
+// $('mdr-print').addEventListener('click', printDoc);
+
+// Switched off with Print (see above): the rebuild of a paged note as one sheet before the
+// browser prints, and the layout back to pages afterwards. The browser's own print command
+// now prints the note as it is on screen.
+// window.addEventListener('beforeprint', () => {
+//   clearFindMarks();
+//   hideMarkBar();
+//   clearMarkPaint(); // highlights are not printed
+//   // The sheet is rebuilt at once: nothing can be waited for here.
+//   if (sheet.classList.contains('paged')) {
+//     const place = readingPlace();
+//     // The pictures already loaded go into the new sheet: one made now would have to load
+//     // again (or get its address, in a private repository), and the print does not wait.
+//     const loaded = [...sheet.querySelectorAll('img')];
+//     showContinuous();
+//     applyChecks(); // printed as they are on screen
+//     const fresh = [...sheet.querySelectorAll('img')];
+//     if (fresh.length === loaded.length) fresh.forEach((img, i) => img.replaceWith(loaded[i]));
+//     showPlace(place);
+//   }
+//   for (const img of sheet.querySelectorAll('img')) img.loading = 'eager';
+// });
+// window.addEventListener('afterprint', () => {
+//   if (state.paged && !sheet.classList.contains('paged')) relayout();
+//   else {
+//     applyMarks();
+//     if (find.open) runFind({ keep: true });
+//   }
+// });
 
 // ---------- Find in note ----------
 // The search icon or Ctrl+F shows a field in the top bar. Every match in the note is marked

@@ -3,7 +3,7 @@
 Built so far: the desktop app (Tauri, never Electron) and the web version, a static page that
 installs as an app (PWA), published with GitHub Pages at
 <https://luis-serrano-l.github.io/md-reader/>. Both have the view, fonts and colours panel,
-printing to paper or PDF, continuous view and pages view. The desktop app reads local folders,
+continuous view and pages view. The desktop app reads local folders,
 single local files and GitHub folders or files side by side, with Update and a saved token for
 private repositories; the web version reads GitHub. Both read the submodules inside a GitHub
 folder.
@@ -62,12 +62,6 @@ never passed on. Opening one changes the height of the note: pages view has to l
   the dialog discards them.
 - On an iPhone the footer overflows: "Done" is pushed out. Without the Print button there
   may be room; otherwise the buttons go on two lines.
-- **Print.** Not used, and what it exports does not fit the borders of the page. The button
-  leaves the dialog and its code is commented out, not deleted, so it can come back: the
-  button in `index.html`, `printDoc()`, `preparePrint()`, the `beforeprint` rebuild and the
-  "Print in Safari" dialog in `app.js`, each with a note that says why. The print rules in
-  `study.css` stay, since the browser's own print command still uses them. If it comes back,
-  the export has to fit the borders first.
 
 ### A server
 
@@ -88,6 +82,13 @@ difference, written only when accepted. It is added after the paragraph and mark
 agent's (`:::explain`), never a rewrite of the owner's words; one commit for each accepted
 change, so it can be undone. The renderer has to put each block's source lines on it, so the
 selection is found in the file.
+
+## Switched off
+
+**Print.** Not used, and what it exported did not fit the borders of the page. The button left
+the settings dialog and its code is commented out in `index.html` and `app.js` ("Print"), not
+deleted. The print rules in `study.css` and `app.css` stay, since the browser's own print
+command still uses them. If it comes back, the export has to fit the borders first.
 
 ## Under consideration
 
@@ -125,4 +126,6 @@ notes once and publishes plain pages.
   GitHub itself.
 - Full screen, book mode and the page under the clock on a real iPhone or iPad (tried in
   Chrome with device emulation only).
-- Reloading a note in pages view when its file changes, and printing from the desktop window.
+- Reloading a note in pages view when its file changes.
+- The browser's own print command on a note in pages view, now that the app no longer
+  rebuilds it as one sheet first.
