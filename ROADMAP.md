@@ -30,6 +30,85 @@ an Apple developer account.
 **Local folders in a browser**, if ever wanted again: a "serve on localhost" mode of the
 desktop program, not a second back end.
 
+## Wanted next
+
+### The list of notes
+
+**Find a note by its name.** A field that narrows the list to the notes whose file name
+contains what was typed.
+
+**Search a text in all notes.** In every source by default, or in chosen folders and files.
+Local sources need a new command that goes through the path guard; GitHub sources need every
+note read (the kept notes help) or GitHub's own code search, which wants a token and only
+knows the default branch.
+
+**Folders closed by default.** The list opens with every folder closed and remembers the ones
+that were opened, for each source, on this device.
+
+**Hidden folders and files.** A folder or a file can be hidden and stays hidden until its
+parent folder is asked to show what it hides; from there more can be hidden or shown again.
+Kept for each source, like the open folders.
+
+### The note
+
+**Folded text.** A line with a triangle at its left that opens the text or diagram folded
+under it, as GitHub and the editors' previews show `<details>` and `<summary>`. Notes carry
+no raw HTML, so the two tags are read and turned into tokens, as `mdr_img` does for `<img>`,
+never passed on. Opening one changes the height of the note: pages view has to lay out again.
+
+### The settings dialog
+
+- The "Done" button becomes "Save" and is the only way to keep the changes; a click outside
+  the dialog discards them.
+- On an iPhone the footer overflows: "Done" is pushed out. Without the Print button there
+  may be room; otherwise the buttons go on two lines.
+- **Print.** Not used, and what it exports does not fit the borders of the page. The button
+  leaves the dialog and its code is commented out, not deleted, so it can come back: the
+  button in `index.html`, `printDoc()`, `preparePrint()`, the `beforeprint` rebuild and the
+  "Print in Safari" dialog in `app.js`, each with a note that says why. The print rules in
+  `study.css` stay, since the browser's own print command still uses them. If it comes back,
+  the export has to fit the borders first.
+
+### A server
+
+This project has none, by rule. A server is a decision to take first, and probably a second
+project that uses `render.js`, `study.css` and the highlight bar from here.
+
+**Where it lives: to decide.** The owner's computer reached over a private network, a small
+rented machine, or a hosted function with storage. It holds the model's key and writes files,
+so it is for one user and behind a password.
+
+**Checkboxes ticked on every device.** A tick is sent to the server, which changes `[ ]` to
+`[x]` in the file; the other devices read it from there. `checks.js` already names a box in a
+way the server can find: the item's text and its number among the items with that text.
+
+**An agent that explains.** Select a piece of text and ask for an explanation, shown beside
+the note with the file untouched. It then offers a longer one for the file: shown as a
+difference, written only when accepted. It is added after the paragraph and marked as the
+agent's (`:::explain`), never a rewrite of the owner's words; one commit for each accepted
+change, so it can be undone. The renderer has to put each block's source lines on it, so the
+selection is found in the file.
+
+## Under consideration
+
+**markdownforest: a site written in Markdown only.** A separate project, not part of this
+one: md-reader has no build step, and a site published without JavaScript needs one. Browsers
+only read HTML, so "no HTML" means the author never writes any; a build script converts the
+notes once and publishes plain pages.
+
+- The shape: the folder tree is the site. A folder is a branch, a `.md` file is a leaf, and
+  the path is the route. Inside a page, a heading's section is a branch and its paragraphs,
+  lists and tables are leaves.
+- Not the shape: a replacement for HTML with branches and leaves instead of `div`s. Markdown
+  has no general container, so nesting and layout would need new syntax, which ends up as
+  HTML under other names.
+- What it can take from here: `public/render.js` (tried in a plain Node script, unchanged:
+  `docUrl` and `assetUrl` decide what a route looks like, and each render returns `toc`, the
+  headings a page's tree is built from), `public/study.css` and `public/settings.js`. With
+  JavaScript as an extra: `find.js`, `highlights.js` and `pages.js`.
+- For the build script to handle: `docUrl` gets the path only (the renderer adds the `#`
+  anchor itself), and the boxes of a task list come out disabled, which suits a static page.
+
 ## Not tried yet
 
 - Highlights in the desktop app's window (WebKitGTK) and on a real iPhone or iPad: tried in
