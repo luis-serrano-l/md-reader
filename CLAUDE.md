@@ -72,6 +72,10 @@ file busy".
   rendered HTML with `innerHTML` and relies on that. The one exception is read, not passed on:
   an `<img>` tag with quoted attributes becomes the same token as `![alt](src)` (`mdr_img` in
   `render.js`), keeping only `src`, `alt`, `title` and a width, the width as an attribute.
+  The second, folded text: lines that are exactly `<details>` or `<details open>`, a one-line
+  `<summary>…</summary>` and `</details>` become tokens of their own (`mdr_details` in
+  `render.js`), rendered as a fixed `<details class="fold">` and `<summary>`; only `open` is
+  kept, and any other form stays text (lists of both in `test/render.test.js`).
 - **No inline styles or inline scripts.** The page's Content-Security-Policy forbids them (set
   in `src-tauri/tauri.conf.json` for the desktop app; the web version adds its own as a
   `<meta>` from `web-backend.js`, since a static host sends none; keep the two in step: both
@@ -98,6 +102,18 @@ file busy".
   `study.css` paints green with a circled plus and red with a circled minus (`--good`,
   `--bad`); a cell that is one verdict word (`**Best**`) gets the colour alone. The first
   column is the subject and counts only for `Benefit`, or next to its opposite (`Good | Bad`).
+- Folded text (`render.js`, `mdr_details`; `app.js`, "Folded text"): the body of a fold is
+  Markdown, a fold may hold a fold (five deep at most), a fold without a summary is called
+  "Details". The look is `.fold` in `study.css` (`--fold-ink`, `--fold-mark`, `--fold-rule`).
+  What the reader opened or closed is kept while the note is open (`state.folds`, by order in
+  the note, memory only) and put back by every layout (`applyFolds()`, on the sheet and on
+  the copy the pages are cut from). A fold that opens or closes in pages view lays the note
+  out again (`foldChanged()`); `pages.js` moves a closed fold whole and cuts an open one
+  between its blocks (`splitFold`: the rest is a `div.fold.cont`, the summary never stays
+  alone). Code that shows a node that may be folded away calls `reveal(node)` first: it
+  returns null, or in pages view a promise for the new layout, after which the node has to
+  be found again (`showMatch`, `showMark`, `showRevealed`, `followHash`). `showPlace` shows
+  the fold's line when the place is folded away (`seenFor`).
 - `public/pages.js`: pages view. `paginate(sheet)` moves the rendered blocks into
   `<section class="page">` elements, measuring as it goes; a block that does not fit is split
   (text between lines, lists between items, tables between rows) or starts the next page. The

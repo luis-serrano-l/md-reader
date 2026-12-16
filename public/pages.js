@@ -3,14 +3,14 @@
 // paginate(sheet) moves the blocks of the note into <section class="page"> elements, one after
 // the other, measuring as it goes. A block that does not fit in what is left of the page is
 // split when it can be split well (a paragraph or code block between two lines, a list between
-// two items, a table between two rows, with its header row repeated), otherwise it starts the
-// next page. A heading is never left alone at the bottom of a page. Nothing is dropped: the
+// two items, a table between two rows, with its header row repeated, open folded text between
+// two of its blocks), otherwise it starts the next page. A heading is never left alone at the bottom of a page. Nothing is dropped: the
 // text of the pages, read in order, is the text of the note (repeated table headers aside).
 
 const HEADINGS = new Set(['H1', 'H2', 'H3', 'H4', 'H5', 'H6']);
 const INLINE_BLOCKS = new Set(['P', 'PRE', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6']);
 const CONTAINERS = new Set(['UL', 'OL', 'BLOCKQUOTE', 'LI']);
-const BLOCK_TAGS = new Set(['P', 'PRE', 'UL', 'OL', 'BLOCKQUOTE', 'DIV', 'TABLE', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'HR']);
+const BLOCK_TAGS = new Set(['P', 'PRE', 'UL', 'OL', 'BLOCKQUOTE', 'DIV', 'TABLE', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'HR', 'DETAILS']);
 // Fewer lines than this are not left behind at the bottom of a page or carried to the next.
 const MIN_LINES = 2;
 
@@ -148,10 +148,34 @@ function splitTable(wrap, limit) {
   return rest;
 }
 
+// Splits open folded text (<details class="fold">, render.js) between two of its blocks; the
+// block that crosses the limit is itself split when possible. The line that opens it is never
+// cut and never stays behind alone. What goes to the next page is a <div class="fold cont">:
+// the same frame without a second line to open it. Closed, it is one line and moves whole.
+function splitFold(fold, limit, force) {
+  if (fold.tagName === 'DETAILS' && !fold.open) return null;
+  const children = [...fold.children];
+  const crossing = children.findIndex((child) => bottomOf(child) > limit + 0.5);
+  if (crossing < 0) return null;
+  const child = children[crossing];
+  if (child.tagName === 'SUMMARY') return null;
+  const first = children[0].tagName === 'SUMMARY' ? 1 : 0;
+  const part = splitBlock(child, limit, force && crossing === first);
+  if (!part && crossing === first) return null;
+  const rest = document.createElement('div');
+  rest.className = 'fold cont';
+  if (part) rest.append(part);
+  const moved = [];
+  for (let node = part ? child.nextSibling : child; node; node = node.nextSibling) moved.push(node);
+  rest.append(...moved);
+  return rest;
+}
+
 // Returns the part of `block` that goes to the next page, or null to move the block whole.
 function splitBlock(block, limit, force = false) {
   const tag = block.tagName;
   if (block.classList.contains('diagram-block')) return null;
+  if (block.classList.contains('fold')) return splitFold(block, limit, force);
   if (tag === 'TABLE' || block.classList.contains('table-wrap')) return splitTable(block, limit);
   if (INLINE_BLOCKS.has(tag)) return HEADINGS.has(tag) && !force ? null : splitInline(block, limit, force);
   if (tag === 'LI') {

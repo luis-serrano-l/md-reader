@@ -46,7 +46,7 @@ const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 const isFull = () => app.classList.contains('reading');
 const isBook = () => app.classList.contains('book') && sheet.classList.contains('paged');
 
-const state = { roots: [], current: null, stopWatch: null, headings: [], html: '', toc: [], paged: false, layoutRun: 0 };
+const state = { roots: [], current: null, stopWatch: null, headings: [], html: '', toc: [], paged: false, layoutRun: 0, folds: new Map() };
 
 const store = {
   get(key, fallback) {
@@ -576,6 +576,7 @@ function closeDoc() {
   state.stopWatch?.();
   state.stopWatch = null;
   state.current = null;
+  state.folds = new Map();
   state.headings = [];
   state.html = '';
   state.toc = [];
@@ -681,6 +682,7 @@ async function openDoc(root, path, { push = false, hash = '', keepScroll = false
   }
   const sameDoc = state.current?.root === root && state.current?.path === doc.path;
   const kept = keepScroll && sameDoc ? readingPlace() : null;
+  if (!sameDoc) state.folds = new Map(); // which folded text is open belongs to the note
   state.current = { root, path: doc.path };
   state.html = doc.html;
   state.toc = doc.toc;
@@ -710,9 +712,10 @@ async function openDoc(root, path, { push = false, hash = '', keepScroll = false
   await layout({
     after() {
       if (state.html !== doc.html) return; // another note was opened meanwhile
-      const target = hash && document.getElementById(decodeURIComponent(hash.slice(1)));
+      const id = hash && decodeURIComponent(hash.slice(1));
+      const target = id && document.getElementById(id);
       if (keepScroll && sameDoc) showPlace(kept);
-      else if (target) showNode(target);
+      else if (target) showRevealed(target, id);
       else showPlace(place !== undefined ? place : store.get(scrollKey(root, doc.path), null));
     },
   });
@@ -731,7 +734,7 @@ function watch(root, path) {
 // The note is always laid out from the rendered HTML: as one sheet, or cut into pages.
 
 // The blocks that exist once in both views (the second half of a block cut by a page is `.cont`).
-const PLACES = ['p', 'li', 'pre', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6'].map((tag) => `${tag}:not(.cont)`).join(', ') + ', tbody > tr, img';
+const PLACES = ['p', 'li', 'pre', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'summary'].map((tag) => `${tag}:not(.cont)`).join(', ') + ', tbody > tr, img';
 const places = () => [...sheet.querySelectorAll(PLACES)];
 
 // The first block on screen and how far its top is from the top of the desk, so the same block
@@ -756,7 +759,8 @@ function showPlace(place) {
   if (book) desk.scrollTop = 0;
   else desk.scrollLeft = 0;
   if (typeof place === 'number' && !book) desk.scrollTop = place; // stored by an older version
-  const node = place && typeof place === 'object' && places()[place.index];
+  const there = place && typeof place === 'object' && places()[place.index];
+  const node = there && seenFor(there); // folded away since: the line that opens it
   if (!node) {
     if (!place) desk.scrollTo(0, 0);
     return;
@@ -795,10 +799,92 @@ function fillImages(root, limit = 4000) {
   return filled ? Promise.race([filled, new Promise((resolve) => setTimeout(resolve, limit))]) : Promise.resolve();
 }
 
+// ---------- Folded text ----------
+// <details class="fold"> in the note (render.js). Which ones the reader opened or closed is
+// kept while the note is open (`state.folds`, by their order in the note; memory only), and
+// put back by every layout: applyFolds() runs on the sheet, and on the copy the pages are cut
+// from, so an open fold is cut with its text. In pages view a fold that opens or closes
+// changes the height of the note: the pages are cut again.
+const folds = () => [...sheet.querySelectorAll('details.fold')];
+function applyFolds(root) {
+  root.querySelectorAll('details.fold').forEach((fold, index) => {
+    if (state.folds.has(index)) fold.open = state.folds.get(index);
+    fold.dataset.was = String(fold.open); // tells the reader's own toggle from this one
+  });
+}
+function foldChanged() {
+  if (sheet.classList.contains('paged')) return relayout();
+  updateSpy();
+  placeJumpBack();
+  return null;
+}
+// `toggle` does not bubble: it is caught on the way down.
+sheet.addEventListener('toggle', (event) => {
+  const fold = event.target;
+  if (!fold.matches?.('details.fold') || fold.dataset.was === String(fold.open)) return;
+  fold.dataset.was = String(fold.open);
+  state.folds.set(folds().indexOf(fold), fold.open);
+  foldChanged();
+}, true);
+// The closed folds a node is folded away in, the outermost first. The line that opens a fold
+// is not inside it.
+function closedFolds(node) {
+  const out = [];
+  let from = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
+  for (let fold = from?.closest('details.fold'); fold; fold = from?.closest('details.fold')) {
+    if (!fold.open && from.closest('summary')?.parentElement !== fold) out.unshift(fold);
+    from = fold.parentElement;
+  }
+  return out;
+}
+// What is seen of a node: itself, or the line that opens the fold it is folded away in.
+const seenFor = (node) => closedFolds(node)[0]?.querySelector(':scope > summary') ?? node;
+// Opens the folds around a node (a match of the search, a highlight, a heading that was
+// asked for). Returns null when the node can be shown now, or, in pages view, a promise for
+// the new layout: the node is then no longer in the note and has to be found again.
+function reveal(node) {
+  const shut = closedFolds(node);
+  if (!shut.length) return null;
+  const all = folds();
+  for (const fold of shut) {
+    fold.open = true;
+    fold.dataset.was = 'true';
+    state.folds.set(all.indexOf(fold), true);
+  }
+  return foldChanged();
+}
+// Shows the element with this id, out of its fold if it is in one.
+function showRevealed(target, id) {
+  const again = reveal(target);
+  if (!again) return showNode(target);
+  return again.then(() => {
+    const now = document.getElementById(id);
+    if (now) showNode(now);
+  });
+}
+// A link to a heading of this note, in the note or in the outline. The browser follows it
+// itself; one into folded text is opened first, and in pages view shown by hand, after the
+// pages are cut again. Returns whether it was shown by hand.
+function followHash(link, event) {
+  const id = decodeURIComponent(link.getAttribute('href').slice(1));
+  const target = id && document.getElementById(id);
+  const again = target && sheet.contains(target) ? reveal(target) : null;
+  if (!again) return false;
+  event.preventDefault();
+  const from = here();
+  again.then(() => {
+    const now = document.getElementById(id);
+    if (now) showNode(now);
+    noteJump(from);
+  });
+  return true;
+}
+
 function showContinuous() {
   // The HTML comes from render.js, which does not pass a note's raw HTML through.
   sheet.innerHTML = state.html;
   sheet.classList.remove('paged');
+  applyFolds(sheet);
   addCopyButtons(sheet);
   fillImages(sheet);
   renderOutline(state.toc);
@@ -813,6 +899,7 @@ async function showPages() {
   work.hidden = false;
   work.classList.remove('paged');
   work.innerHTML = html;
+  applyFolds(work);
   addCopyButtons(work);
   const holder = el('div', { className: 'measure' }, [work]);
   desk.append(holder);
@@ -1053,7 +1140,7 @@ sheet.addEventListener('click', (event) => {
     noteJump(here(), { left: true });
     openDoc(state.current.root, link.dataset.doc, { push: true, hash: new URL(link.href).hash });
   } else if (link.getAttribute('href')?.startsWith('#') && !newTab) {
-    jumpSoon(); // a heading of this note: the browser goes there itself
+    if (!followHash(link, event)) jumpSoon(); // a heading of this note: the browser goes there itself
   } else if (link.target === '_blank' && backend.openExternal) {
     event.preventDefault();
     backend.openExternal(link.href).catch((err) => ask('The link could not be opened', err.message));
@@ -1226,8 +1313,9 @@ crumb.addEventListener('click', () => {
 });
 // On a touch screen the outline over the note has done its work once a heading is chosen.
 outline.addEventListener('click', (event) => {
-  if (!event.target.closest('a')) return;
-  jumpSoon(); // the browser follows the link itself
+  const link = event.target.closest('a');
+  if (!link) return;
+  if (!followHash(link, event)) jumpSoon(); // the browser follows the link itself
   outlineDone();
 });
 // The window crosses one of the widths (turned tablet, resized window): a panel that would
@@ -1514,7 +1602,7 @@ const bar = $('mdr-bar');
 const findButton = $('mdr-find');
 const findInput = $('mdr-find-input');
 const findCount = $('mdr-find-count');
-const FIND_BLOCKS = 'p, li, pre, h1, h2, h3, h4, h5, h6, td, th, dt, dd, figcaption';
+const FIND_BLOCKS = 'p, li, pre, h1, h2, h3, h4, h5, h6, td, th, dt, dd, figcaption, summary';
 const canHighlight = typeof Highlight === 'function' && Boolean(window.CSS?.highlights);
 // `noted`: this search has already left its step to jump back to ("Jump back").
 const find = { open: false, ranges: [], current: -1, noted: false };
@@ -1565,6 +1653,10 @@ function showMatch(index, { scroll = true } = {}) {
     if (range) selection.addRange(range);
   }
   if (!range || !scroll) return;
+  // A match in folded text opens it. In pages view the pages are cut again first: the layout
+  // searches again, and the same match is then shown.
+  const again = reveal(range.startContainer);
+  if (again) return again.then(() => showMatch(find.current, { scroll }));
   // The first match of a search that moves the note leaves a step to jump back to.
   const from = find.noted ? null : here();
   if (isBook()) showPageOf(range.startContainer.parentElement);
@@ -2077,6 +2169,12 @@ let shownTimer = null;
 function showMark(entry) {
   const range = entry.ranges[0];
   if (!range) return;
+  // A highlight in folded text opens it; in pages view it is found again after the new layout.
+  const again = reveal(range.startContainer);
+  if (again) return again.then(() => {
+    const now = noted.shown.find((e) => e.mark.id === entry.mark.id);
+    if (now) showMark(now);
+  });
   if (isBook()) showPageOf(range.startContainer.parentElement);
   else {
     const spot = range.getBoundingClientRect();
@@ -2139,8 +2237,7 @@ marksPanel.addEventListener('click', (event) => {
   // On a touch screen the panel over the note has done its work.
   const from = here();
   outlineDone();
-  showMark(entry);
-  noteJump(from);
+  Promise.resolve(showMark(entry)).then(() => noteJump(from));
 });
 
 // The right panel lists the sections of the note or its highlights.

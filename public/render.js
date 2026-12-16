@@ -17,6 +17,16 @@ const IMG_ATTR = /([a-z][a-z0-9-]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'))?/gi;
 const IMG_WIDTH = /^\d{1,4}%?$/;
 const IMG_STYLE_WIDTH = /(?:^|;)\s*width\s*:\s*(\d{1,4}(?:\.\d+)?)(%|px)\s*(?:;|$)/i;
 
+// Folded text: the lines a note may write as <details> … </details>. Each tag is alone on its
+// line and has no attribute but `open`; the summary is one line.
+const FOLD_OPEN = /^<details(\s+open)?\s*>\s*(?:<summary\s*>(.*)<\/summary\s*>)?$/i;
+const FOLD_SUMMARY = /^<summary\s*>(.*)<\/summary\s*>$/i;
+const FOLD_CLOSE = /^<\/details\s*>$/i;
+const FOLD_TAG = /<\/?(?:details|summary)\b/i;
+const FOLD_FENCE = /^(`{3,}|~{3,})/;
+const FOLD_DEPTH = 5; // folds inside folds
+const FOLD_NAME = 'Details'; // what a fold without a summary is called, as a browser does
+
 function dirname(p) {
   const i = p.lastIndexOf('/');
   return i < 0 ? '' : p.slice(0, i);
@@ -186,6 +196,93 @@ export function createRenderer({ MarkdownIt, hljs, taskLists }) {
     return true;
   });
 
+  // Folded text, the other piece of HTML a note may use, as GitHub shows it:
+  //   <details>
+  //   <summary>The line that is shown</summary>
+  //   …Markdown…
+  //   </details>
+  // The tags are not passed on: they are read into tokens of their own, rendered below as a
+  // fixed <details class="fold"> and <summary>. Only `open` is kept. What does not have this
+  // exact shape stays text: another attribute, a summary over several lines, no closing
+  // line, the tags inside a line, more than FOLD_DEPTH folds inside each other.
+  md.block.ruler.before('html_block', 'mdr_details', (state, startLine, endLine, silent) => {
+    if (state.sCount[startLine] - state.blkIndent >= 4) return false;
+    if (state.src.charCodeAt(state.bMarks[startLine] + state.tShift[startLine]) !== 0x3c /* < */) return false;
+    const text = (line) => state.src.slice(state.bMarks[line] + state.tShift[line], state.eMarks[line]).trim();
+    const head = FOLD_OPEN.exec(text(startLine));
+    if (!head) return false;
+    if ((state.env.mdrFolds || 0) >= FOLD_DEPTH) return false;
+    // The summary: on the line of <details>, or on the first line with text after it.
+    let summary = head[2];
+    let summaryLine = startLine;
+    let next = startLine + 1;
+    if (summary === undefined) {
+      let line = next;
+      while (line < endLine && state.isEmpty(line)) line++;
+      if (line < endLine && /^<summary\b/i.test(text(line))) {
+        const m = FOLD_SUMMARY.exec(text(line));
+        if (!m) return false; // a summary that is not one whole line
+        summary = m[1];
+        summaryLine = line;
+        next = line + 1;
+      }
+    }
+    if (summary !== undefined && FOLD_TAG.test(summary)) return false;
+    // The line that closes it. Folds inside are counted, code blocks are skipped.
+    let close = -1;
+    let depth = 1;
+    let fence = null;
+    for (let line = next; line < endLine; line++) {
+      if (!state.isEmpty(line) && state.sCount[line] < state.blkIndent) break; // the list item or quote ended
+      const t = text(line);
+      const mark = FOLD_FENCE.exec(t);
+      if (fence) {
+        if (mark && mark[1][0] === fence[0] && mark[1].length >= fence.length && t.slice(mark[1].length).trim() === '') fence = null;
+        continue;
+      }
+      if (mark) {
+        fence = mark[1];
+        continue;
+      }
+      if (FOLD_OPEN.test(t)) depth++;
+      else if (FOLD_CLOSE.test(t) && --depth === 0) {
+        close = line;
+        break;
+      }
+    }
+    if (close < 0) return false;
+    if (silent) return true;
+
+    const open = state.push('mdr_details_open', 'details', 1);
+    open.block = true;
+    open.map = [startLine, close + 1];
+    open.meta = { open: Boolean(head[1]) };
+    state.push('mdr_summary_open', 'summary', 1).map = [summaryLine, summaryLine + 1];
+    const inline = state.push('inline', '', 0);
+    inline.content = (summary ?? '').trim() || FOLD_NAME;
+    inline.map = [summaryLine, summaryLine + 1];
+    inline.children = [];
+    state.push('mdr_summary_close', 'summary', -1);
+
+    const oldParent = state.parentType;
+    const oldLineMax = state.lineMax;
+    state.parentType = 'mdr_details';
+    state.lineMax = close;
+    state.env.mdrFolds = (state.env.mdrFolds || 0) + 1;
+    state.md.block.tokenize(state, next, close);
+    state.env.mdrFolds -= 1;
+    state.lineMax = oldLineMax;
+    state.parentType = oldParent;
+
+    state.push('mdr_details_close', 'details', -1).block = true;
+    state.line = close + 1;
+    return true;
+  }, { alt: ['paragraph', 'reference', 'blockquote', 'list'] });
+  md.renderer.rules.mdr_details_open = (tokens, idx) => `<details class="fold"${tokens[idx].meta?.open ? ' open' : ''}>\n`;
+  md.renderer.rules.mdr_details_close = () => '</details>\n';
+  md.renderer.rules.mdr_summary_open = () => '<summary>';
+  md.renderer.rules.mdr_summary_close = () => '</summary>\n';
+
   // Heading ids and the outline.
   md.core.ruler.push('mdr_headings', (state) => {
     const used = new Map();
@@ -216,18 +313,27 @@ export function createRenderer({ MarkdownIt, hljs, taskLists }) {
   });
 
   // A paragraph that is only a diagram is wrapped together with the paragraph or heading before it.
+  // At the top of the note, or directly in folded text.
   md.core.ruler.push('mdr_diagram_blocks', (state) => {
     const tokens = state.tokens;
+    // For each token, whether what it is directly in is a fold.
+    const inFold = [];
+    const parents = [];
+    for (const token of tokens) {
+      if (token.nesting < 0) parents.pop();
+      inFold.push(parents.at(-1) === 'mdr_details_open');
+      if (token.nesting > 0) parents.push(token.type);
+    }
     const isDiagramPara = (i) =>
       tokens[i].type === 'paragraph_open' &&
-      tokens[i].level === 0 &&
+      (tokens[i].level === 0 || inFold[i]) &&
       tokens[i + 1]?.children?.length === 1 &&
       tokens[i + 1].children[0].type === 'image' &&
       (tokens[i + 1].children[0].attrGet('class') || '').split(' ').includes('diagram');
     for (let i = tokens.length - 3; i >= 0; i--) {
       if (!isDiagramPara(i)) continue;
       const prev = tokens[i - 1];
-      const leadIn = prev && prev.level === 0 && (prev.type === 'paragraph_close' || prev.type === 'heading_close');
+      const leadIn = prev && prev.level === tokens[i].level && (prev.type === 'paragraph_close' || prev.type === 'heading_close');
       const start = leadIn ? i - 3 : i;
       const open = new state.Token('html_block', '', 0);
       open.content = '<div class="diagram-block">\n';

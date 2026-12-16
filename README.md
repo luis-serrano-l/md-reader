@@ -129,6 +129,7 @@ same way, through its API; nothing is cloned and `git` is not needed.
 | Two sheets, top right of a code block | Copy the code (not printed) |
 | Panel, right edge of the bar | Show or hide the right panel, which lists the sections of the note or its highlights (two tabs). Below 1387px of width it lies over the note |
 | Select text in the note | Highlight it: a small bar at the selection offers four colours and a comment; `H` highlights in the colour used last. A click on a highlight brings the bar back, to change its colour, comment on it or remove it. The Highlights tab of the right panel lists them and goes to the one chosen. Kept on this device, never written to the note, not printed; removing a source deletes the highlights of its notes |
+| Click a line with a triangle | Open or close the text folded under it: what the note writes as `<details>` and `<summary>`, each tag alone on its line, as GitHub shows it. In pages view the pages are cut again. A search match, a highlight or a section inside a closed fold opens it. What you opened or closed lasts while the note is open; the note is not changed |
 | Click a checkbox of a task list | Tick or untick it. The note is not changed: a box that differs from the file is amber (ticked here, or emptied here) instead of green or grey, as a reminder of what to change in your editor. Once the file says the same, it has the normal colour again. A second click takes it back. Kept on this device; removing a source deletes them |
 
 ### Reading full screen

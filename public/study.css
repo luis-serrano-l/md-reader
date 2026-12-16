@@ -14,6 +14,9 @@
   --h3: #2a6a4f;
   --h4: #7a4a14;
   --accent: #1d4f8a;
+  --fold-ink: var(--h2);       /* folded text: the line that opens it, its triangle, the rule beside it when open */
+  --fold-mark: var(--accent);
+  --fold-rule: var(--rule);
   --quote-bg: #f1ead6;
   --quote-bar: #d9a441;
   --code-bg: #efe8d6;
@@ -92,6 +95,25 @@
 .sheet a.dead-link { color: inherit; text-decoration: underline dotted; cursor: help; }
 .sheet blockquote { margin: 8pt 0 12pt; padding: 6pt 12pt; background: var(--quote-bg); border-left: 4px solid var(--quote-bar); }
 .sheet blockquote p { margin: 0 0 4pt; }
+
+/* Folded text (<details> in the note, render.js): a line with a triangle at its left that opens
+   what is folded under it. Open, a rule at the left shows how far it goes; the part that a
+   page cut off goes on as div.fold.cont. */
+.sheet .fold { margin: 0 0 10pt; }
+.sheet .fold > summary { list-style: none; cursor: pointer; font-family: var(--font-head); font-weight: 600; color: var(--fold-ink);
+                         padding: 2pt 0; break-after: avoid; }
+.sheet .fold > summary::-webkit-details-marker { display: none; }
+.sheet .fold > summary::before { content: ""; display: inline-block; width: 0; height: 0; margin: 0 6pt 1pt 1pt; border-style: solid;
+                                 border-width: 3.5pt 0 3.5pt 6pt; border-color: transparent transparent transparent var(--fold-mark);
+                                 transition: rotate 0.15s; }
+.sheet .fold[open] > summary::before { rotate: 90deg; }
+.sheet .fold > summary:hover { color: var(--fold-mark); }
+.sheet .fold > summary:focus-visible { outline: 1.5pt solid var(--accent); outline-offset: 1.5pt; }
+.sheet .fold > summary code { font-weight: 400; }
+.sheet .fold[open] > summary { margin-bottom: 6pt; }
+.sheet .fold[open], .sheet div.fold { border-left: 2px solid var(--fold-rule); padding-left: 10pt; }
+.sheet .fold > :last-child { margin-bottom: 0; }
+@media (prefers-reduced-motion: reduce) { .sheet .fold > summary::before { transition: none; } }
 
 .sheet code { font-family: var(--font-mono); font-size: 9.8pt; letter-spacing: 0; background: var(--code-bg); color: var(--code-ink);
               padding: 0.5pt 3pt; border-radius: 2pt; }

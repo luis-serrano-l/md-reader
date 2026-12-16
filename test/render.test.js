@@ -130,3 +130,79 @@ test('code blocks are highlighted when the language is known', () => {
   const { html } = render('```c\nint main(void) { return 0; }\n```\n');
   assert.match(html, /<pre><code class="language-c">.*hljs-/s);
 });
+
+// ---------- Folded text ----------
+
+test('folded text: <details> and <summary> become a fold, with Markdown inside', () => {
+  const { html } = render('Before.\n\n<details>\n<summary>The **answer**</summary>\n\nHidden *text*.\n\n- one\n- two\n\n</details>\n\nAfter.\n');
+  assert.match(html, /<p>Before\.<\/p>\n<details class="fold">\n<summary>The <strong>answer<\/strong><\/summary>\n<p>Hidden <em>text<\/em>\.<\/p>\n<ul>\n<li>one<\/li>\n<li>two<\/li>\n<\/ul>\n<\/details>\n<p>After\.<\/p>/);
+});
+
+test('folded text: `open`, the one-line form, no summary, no blank lines', () => {
+  assert.match(render('<details open>\n<summary>Shown</summary>\n\ntext\n\n</details>\n').html, /<details class="fold" open>\n<summary>Shown<\/summary>\n<p>text<\/p>\n<\/details>/);
+  assert.match(render('<details><summary>One line</summary>\n\ntext\n\n</details>\n').html, /<details class="fold">\n<summary>One line<\/summary>\n<p>text<\/p>/);
+  assert.match(render('<details>\n\ntext\n\n</details>\n').html, /<details class="fold">\n<summary>Details<\/summary>\n<p>text<\/p>/);
+  assert.match(render('<DETAILS>\n<SUMMARY>Caps</SUMMARY>\ntext\n</DETAILS>\n').html, /<details class="fold">\n<summary>Caps<\/summary>\n<p>text<\/p>\n<\/details>/);
+  // right after a paragraph, without an empty line between
+  assert.match(render('Lead.\n<details>\n<summary>S</summary>\nx\n</details>\n').html, /<p>Lead\.<\/p>\n<details class="fold">/);
+});
+
+test('folded text: a fold in a fold, in a list item, a heading and a picture inside', () => {
+  const nested = render('<details>\n<summary>Outer</summary>\n\n<details>\n<summary>Inner</summary>\n\ndeep\n\n</details>\n\nafter inner\n\n</details>\n').html;
+  assert.match(nested, /<summary>Outer<\/summary>\n<details class="fold">\n<summary>Inner<\/summary>\n<p>deep<\/p>\n<\/details>\n<p>after inner<\/p>\n<\/details>/);
+  const inList = render('- item\n\n  <details>\n  <summary>More</summary>\n\n  inside\n\n  </details>\n\n- next\n').html;
+  assert.match(inList, /<li>\n<p>item<\/p>\n<details class="fold">\n<summary>More<\/summary>\n<p>inside<\/p>\n<\/details>\n<\/li>/);
+  const { html, toc } = render('# T\n\n<details>\n<summary>S</summary>\n\n## Inside\n\n![pic](img/a.png)\n\n</details>\n');
+  assert.match(html, /<h2 id="h-inside">Inside<\/h2>/);
+  assert.deepEqual(toc.map((h) => h.id), ['h-t', 'h-inside']);
+  assert.match(html, /<img src="\/asset\?root=r1&amp;path=notes%2Fimg%2Fa\.png"/);
+});
+
+test('folded text: a diagram inside is wrapped with the paragraph that introduces it', () => {
+  const { html } = render('<details>\n<summary>S</summary>\n\nThe picture:\n\n![d](diagrams/a.svg)\n\n</details>\n');
+  assert.match(html, /<\/summary>\n<div class="diagram-block">\n<p>The picture:<\/p>\n<p><img [^>]*class="diagram"[^>]*><\/p>\n<\/div>\n<\/details>/);
+});
+
+test('folded text: a closing line inside a code block does not end the fold', () => {
+  const { html } = render('<details>\n<summary>S</summary>\n\n```html\n</details>\n```\n\nstill inside\n\n</details>\n\noutside\n');
+  assert.match(html, /<p>still inside<\/p>\n<\/details>\n<p>outside<\/p>/);
+  assert.equal(html.match(/<\/details>\n/g).length, 1);
+});
+
+test('folded text: the tags themselves are never passed on', () => {
+  for (const src of [
+    '<details onclick="alert(1)">\n<summary>S</summary>\nx\n</details>\n',
+    '<details class="x">\n<summary>S</summary>\nx\n</details>\n',
+    '<details open="open">\n<summary>S</summary>\nx\n</details>\n',
+    '<details name=a>\n<summary>S</summary>\nx\n</details>\n',
+    '<details>\n<summary onclick="alert(1)">S</summary>\nx\n</details>\n',
+    '<details>\n<summary>never closed\n',
+    '<details>\n<summary>S</summary>\nno closing line\n',
+    '<details>\n<summary>two\nlines</summary>\nx\n</details>\n',
+    'Text with <details> in the line.\n',
+    'Text <details><summary>S</summary> x </details> in one line.\n',
+    '<summary>alone</summary>\n',
+    '</details>\n',
+    '    <details>\n    <summary>S</summary>\n    x\n    </details>\n',
+    '```\n<details>\n<summary>S</summary>\nx\n</details>\n```\n',
+    '<details>\n<summary>a <summary>b</summary></summary>\nx\n</details>\n',
+  ]) {
+    const { html } = render(src);
+    assert.doesNotMatch(html, /<(details|summary)/i, src);
+    assert.doesNotMatch(html, /<[^>]*\sonclick/i, src);
+  }
+});
+
+test('folded text: other HTML inside a fold or its summary stays text', () => {
+  const { html } = render('<details>\n<summary>S <b onclick="x()">bold</b></summary>\n\n<script>alert(1)</script>\n\n<div onclick="x()">d</div>\n\n</details>\n');
+  assert.match(html, /<details class="fold">\n<summary>S &lt;b onclick=/);
+  assert.doesNotMatch(html, /<script|<div onclick|<b /);
+  assert.match(html, /&lt;script&gt;/);
+});
+
+test('folded text: no more than five folds inside each other', () => {
+  const src = '<details>\n<summary>S</summary>\n'.repeat(7) + 'x\n' + '</details>\n'.repeat(7);
+  const { html } = render(src);
+  assert.equal(html.match(/<details class="fold">/g).length, 5);
+  assert.match(html, /&lt;details&gt;/);
+});

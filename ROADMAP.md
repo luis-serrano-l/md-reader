@@ -39,13 +39,6 @@ Local sources need a new command that goes through the path guard; GitHub source
 note read (the kept notes help) or GitHub's own code search, which wants a token and only
 knows the default branch.
 
-### The note
-
-**Folded text.** A line with a triangle at its left that opens the text or diagram folded
-under it, as GitHub and the editors' previews show `<details>` and `<summary>`. Notes carry
-no raw HTML, so the two tags are read and turned into tokens, as `mdr_img` does for `<img>`,
-never passed on. Opening one changes the height of the note: pages view has to lay out again.
-
 ### A server
 
 This project has none, by rule. A server is a decision to take first, and probably a second
@@ -123,5 +116,11 @@ notes once and publishes plain pages.
 - Folders closed by default in the desktop app's window, and with a local source whose
   folders change on disk (tried in Chrome with a made-up GitHub source, at desktop and phone
   size).
+- Folded text in the desktop app's window (WebKitGTK) and on a real iPhone or iPad: tried in
+  Chrome only, at desktop and phone size, in both views (opening and closing, the pages cut
+  again, a search match, a highlight and a section of the outline inside a closed fold, the
+  keyboard). Not tried: a diagram or a picture inside a fold in pages view, a fold inside a
+  list item cut by a page, and the browser's own print command (it prints a closed fold
+  closed).
 - The browser's own print command on a note in pages view, now that the app no longer
   rebuilds it as one sheet first.
