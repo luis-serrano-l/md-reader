@@ -144,6 +144,14 @@ file busy".
   `applyChecks()` runs in `layout()`: code that rebuilds the sheet outside it must call it
   too. An item cut by a page goes on in an
   `li.cont` without a box (`noteBoxes()`).
+- `public/tree.js`: the list of notes. `clean`, `setOpen`, `prune`, `folderPaths` and
+  `ancestors`, pure, tested in `test/tree.test.js`. Folders start closed; the ones the reader
+  opened are kept for each source in `localStorage` (`mdr:open:<source>`, this device only,
+  both versions; `removeRoot` deletes a source's, a folder that is gone leaves the list).
+  `app.js` ("List of sources") keeps the tree as read on `root.tree` and draws it with
+  `showTree(root)`: draw the list through it, so the open folders come from the store and not
+  from the DOM. `markActive()` opens the folders of the open note (`data-by-note`), which is
+  not remembered.
 - `public/recent.js`: recent notes. `visit`, `without` and `clean`, pure, tested in
   `test/recent.test.js`. `app.js` ("Recent notes") keeps the list in `localStorage`
   (`mdr:recent`, this device only, in both versions) and shows it in a native popover under

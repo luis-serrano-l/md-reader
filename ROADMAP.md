@@ -42,9 +42,6 @@ Local sources need a new command that goes through the path guard; GitHub source
 note read (the kept notes help) or GitHub's own code search, which wants a token and only
 knows the default branch.
 
-**Folders closed by default.** The list opens with every folder closed and remembers the ones
-that were opened, for each source, on this device.
-
 **Hidden folders and files.** A folder or a file can be hidden and stays hidden until its
 parent folder is asked to show what it hides; from there more can be hidden or shown again.
 Kept for each source, like the open folders.
@@ -127,5 +124,8 @@ notes once and publishes plain pages.
 - Full screen, book mode and the page under the clock on a real iPhone or iPad (tried in
   Chrome with device emulation only).
 - Reloading a note in pages view when its file changes.
+- Folders closed by default in the desktop app's window, and with a local source whose
+  folders change on disk (tried in Chrome with a made-up GitHub source, at desktop and phone
+  size).
 - The browser's own print command on a note in pages view, now that the app no longer
   rebuilds it as one sheet first.

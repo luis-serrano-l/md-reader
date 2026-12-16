@@ -7,6 +7,7 @@ import { icon, setIcon, fillIcons } from './icons.js';
 import { isRef } from './github-url.js'; // `sourceAddress` too, when Print comes back (noteAddress)
 import { findMatches } from './find.js';
 import { clean, visit, without } from './recent.js';
+import { clean as cleanFolders, setOpen, prune as pruneFolders } from './tree.js';
 import { samePlace, push as pushJump, pop as popJump, withoutRoot } from './jumps.js';
 import { COLORS as MARK_COLORS, flatten, anchor, resolve as resolveMark, clean as cleanMarks, add as addMark, update as updateMark, remove as removeMark } from './highlights.js';
 import { clean as cleanChecks, apply as applyChecked, toggle as toggleCheck } from './checks.js';
@@ -220,13 +221,31 @@ async function fillTree(root) {
   const key = JSON.stringify(tree || error);
   if (key === root.treeKey) return false;
   root.treeKey = key;
-  const note = (textContent) => el('p', { className: 'root-note', textContent });
-  if (!tree) root.body.replaceChildren(note(error));
-  else {
-    root.body.replaceChildren(tree.nodes.length ? renderTree(root.id, tree.nodes) : note('No .md files in this folder.'));
-    if (tree.truncated) root.body.append(note('Large folder: list cut short.'));
+  root.tree = tree;
+  root.treeError = error;
+  // A folder that is gone is no longer remembered as open (a list cut short may only hide it).
+  if (tree && !tree.truncated) {
+    const kept = openDirs(root.id);
+    const still = pruneFolders(kept, tree.nodes);
+    if (still.length !== kept.length) store.set(openKey(root.id), still);
   }
+  showTree(root);
   return true;
+}
+
+// Folders are closed until they are opened; the opened ones are kept for each source, on
+// this device (`mdr:open:<source>`, tree.js). The folders of the open note are shown open
+// too (markActive), which is not remembered.
+const openKey = (id) => `open:${id}`;
+const openDirs = (id) => cleanFolders(store.get(openKey(id), []));
+
+// Draws the notes of a source as they were last read.
+function showTree(root) {
+  const note = (textContent) => el('p', { className: 'root-note', textContent });
+  const tree = root.tree;
+  if (!tree) return root.body.replaceChildren(note(root.treeError));
+  root.body.replaceChildren(tree.nodes.length ? renderTree(root.id, tree.nodes, new Set(openDirs(root.id))) : note('No .md files in this folder.'));
+  if (tree.truncated) root.body.append(note('Large folder: list cut short.'));
 }
 
 // ---------- Local sources follow the disk (desktop app) ----------
@@ -237,9 +256,7 @@ const treeTimers = new Map();
 async function refreshTree(id) {
   const root = state.roots.find((r) => r.id === id);
   if (!root?.body || root.github) return;
-  const closed = [...root.body.querySelectorAll('details.dir:not([open])')].map((d) => d.dataset.path);
   if (!(await fillTree(root))) return;
-  for (const dir of root.body.querySelectorAll('details.dir')) if (closed.includes(dir.dataset.path)) dir.open = false;
   markActive();
 }
 if (backend.watchTrees) {
@@ -260,15 +277,20 @@ const hasFolders = (root) => !!root.github && root.kind !== 'file' && isRef(root
 const sourceLine = (root) =>
   root.github ? [root.github.repo, root.github.ref, root.github.sub].filter(Boolean).join(' · ') : shortPath(root.path);
 
-function renderTree(rootId, nodes) {
+function renderTree(rootId, nodes, open) {
   const list = el('ul', { className: 'tree' });
   for (const node of nodes) {
     if (node.type === 'dir') {
-      const dir = el('details', { className: 'dir', open: true }, [
+      const dir = el('details', { className: 'dir', open: open.has(node.path) }, [
         el('summary', { textContent: node.name }),
-        renderTree(rootId, node.children),
+        renderTree(rootId, node.children, open),
       ]);
-      dir.dataset.path = node.path; // which folders were closed is kept when the list is read again
+      dir.dataset.path = node.path;
+      dir.addEventListener('toggle', () => {
+        // Opened to show the open note (markActive): not the reader's choice, so not kept.
+        if (dir.dataset.byNote) return void delete dir.dataset.byNote;
+        store.set(openKey(rootId), setOpen(openDirs(rootId), node.path, dir.open));
+      });
       list.append(el('li', {}, [dir]));
     } else {
       const stem = node.name.replace(/\.md$/i, '');
@@ -297,7 +319,10 @@ function markActive() {
     button.classList.toggle('active', active);
     if (active) {
       button.setAttribute('aria-current', 'page');
-      for (let d = button.closest('details'); d; d = d.parentElement.closest('details')) d.open = true;
+      for (let d = button.closest('details'); d; d = d.parentElement.closest('details')) {
+        if (!d.open && d.classList.contains('dir')) d.dataset.byNote = '1'; // see renderTree
+        d.open = true;
+      }
     } else button.removeAttribute('aria-current');
   }
 }
@@ -323,6 +348,7 @@ async function removeRoot(root) {
   dropJumps(root.id);
   store.removeAll(`marks:${root.id}:`); // the highlights of its notes
   store.removeAll(`checks:${root.id}:`); // and the boxes ticked in them
+  store.remove(openKey(root.id)); // and which of its folders were open
   await loadRoots();
   if (!state.current) showWelcome();
 }
