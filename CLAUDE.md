@@ -145,7 +145,7 @@ file busy".
   too. An item cut by a page goes on in an
   `li.cont` without a box (`noteBoxes()`).
 - `public/tree.js`: the list of notes. `clean`, `setOpen`, `prune`, `folderPaths`,
-  `ancestors` and `filterTree`, pure, tested in `test/tree.test.js`. Folders start closed; the ones the reader
+  `ancestors`, `filterTree` and what hides rows, pure, tested in `test/tree.test.js`. Folders start closed; the ones the reader
   opened are kept for each source in `localStorage` (`mdr:open:<source>`, this device only,
   both versions; `removeRoot` deletes a source's, a folder that is gone leaves the list).
   `app.js` ("List of sources") keeps the tree as read on `root.tree` and draws it with
@@ -158,6 +158,18 @@ file busy".
   while it has text (`filtering()`): all folders open, a source without a match hidden, and
   no open or closed folder or source is stored meanwhile. `Esc` empties it, `Enter` opens
   the first match.
+  Hidden folders and files (`setHidden`, `pruneHidden`, `withoutHidden`, `hiddenAmong`):
+  a list of paths for each source (`mdr:hidden:<source>`, this device only; `removeRoot`
+  deletes it). A hidden row leaves the list and the search by name; the folder it was in
+  ends with a "Show hidden (n)" row (on or off in memory only, `shownHiddenOf`), which shows
+  them dimmed (`.hidden-row`). Each row is an `li.row` with a `.row-hide` button, shown on
+  hover where there is a mouse (`(hover: hover)`). On a touch screen the row is pressed long
+  and dragged to the left (`app.js`, "Hidden folders and files": pointer events on
+  `#mdr-roots`; the rules are `gestureStep` and `gestureEnd` in `tree.js`, tested): a move
+  before the press is long enough is a scroll, up or down first lets go, a long press alone
+  does nothing and its click is not acted on. `touch-action: pan-y` on the rows leaves the
+  scroll to the browser; `user-select` and `-webkit-touch-callout` keep iOS from selecting
+  the name or showing its menu.
 - `public/recent.js`: recent notes. `visit`, `without` and `clean`, pure, tested in
   `test/recent.test.js`. `app.js` ("Recent notes") keeps the list in `localStorage`
   (`mdr:recent`, this device only, in both versions) and shows it in a native popover under

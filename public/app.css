@@ -139,6 +139,37 @@ details[open] > summary::before { transform: rotate(45deg); margin-bottom: 3px; 
 .file:hover { background: var(--ui-bg-2); }
 .file.active { background: var(--ui-active); color: var(--ui-head); font-weight: 600; }
 .file .ext { color: var(--ui-muted); font-weight: 400; }
+/* A row of the list can be hidden (app.js, "Hidden folders and files"). With a mouse: a
+   button over the end of the row, there while the pointer is on the row itself (not on a
+   row inside it). */
+.row { position: relative; }
+.row-hide { position: absolute; top: 1px; right: 3px; width: 27px; height: 27px; visibility: hidden; color: var(--ui-muted);
+            background: var(--ui-bg-2); }
+.row-hide .icon { width: 16.5px; height: 16.5px; }
+.row-hide:hover { color: var(--ui-accent); }
+@media (hover: hover) {
+  .row:has(> .dir > summary:hover) > .row-hide, .row:has(> .file:hover) > .row-hide, .row > .row-hide:hover { visibility: visible; }
+}
+.row > .row-hide:focus-visible { visibility: visible; }
+/* Hidden rows, shown by "Show hidden": dimmed. */
+.hidden-row > .dir > summary, .hidden-row > .file { opacity: 0.5; }
+.show-hidden { display: block; width: 100%; text-align: left; font: inherit; font-size: var(--text-s); border: 0; background: none;
+               color: var(--ui-muted); padding: 5px 8px; border-radius: var(--radius-s); cursor: pointer; }
+.show-hidden:hover { background: var(--ui-bg-2); }
+.show-hidden[aria-pressed="true"] { color: var(--ui-accent); }
+/* On a touch screen: press a row long and drag it to the left. The browser keeps the scroll
+   up and down and hands over the moves sideways; a long press selects no text and brings no
+   menu of the system. */
+.tree .file, .tree .dir > summary { touch-action: pan-y; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.tree .lifted { position: relative; z-index: 1; background: var(--ui-field); box-shadow: 0 3px 13px var(--ui-shadow); scale: 1.03; }
+/* Its name leaves the panel with the finger: the end that stays says what letting go will do. */
+.tree .lifted::after { content: "Hide"; position: absolute; right: 13px; top: 50%; translate: 0 -50%; color: var(--ui-muted);
+                       font-size: var(--text-s); font-weight: 400; }
+.tree .hidden-row > .lifted::after, .tree .hidden-row > .dir > .lifted::after { content: "Show"; }
+.tree .lifted.will-hide { background: var(--ui-active); }
+.tree .lifted.will-hide::after { color: var(--ui-accent); font-weight: 700; }
+.tree .settling { transition: translate 0.2s ease-out; }
+@media (prefers-reduced-motion: reduce) { .tree .settling { transition: none; } .tree .lifted { scale: none; } }
 
 /* Main column */
 .main { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--desk); }
@@ -417,7 +448,7 @@ details[open] > summary::before { transform: rotate(45deg); margin-bottom: 3px; 
   .recent-open { min-height: var(--tap); }
   .recent .recent-remove { width: var(--tap); height: var(--tap); margin-right: 0; }
   .find input, .note-filter input { height: var(--tap); font-size: 16px; } /* 16px: an iPhone does not zoom into the field */
-  .file, .root summary, .dir summary { padding-top: 8px; padding-bottom: 8px; }
+  .file, .root summary, .dir summary, .show-hidden { padding-top: 8px; padding-bottom: 8px; }
   /* Room for the buttons of the source; --actions is how many it has (set in app.js). */
   .root > details > summary { padding-right: calc(var(--actions, 1) * 35px + 5px); }
   .root-actions .icon-btn { width: var(--btn); height: var(--btn); }

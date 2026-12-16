@@ -118,6 +118,8 @@ same way, through its API; nothing is cloned and `git` is not needed.
 | Panel, left edge of the bar | Show or hide the list of notes |
 | Field above the list of notes | Find a note by its name: the list shows only the notes whose file name contains what you type (capitals do not matter), with their folders open. `Esc` empties the field, `Enter` opens the first one |
 | A folder in the list | Folders start closed. The ones you open are remembered for each source, on this device; the folder of the open note is shown open |
+| Crossed-out eye, at the end of a folder or a note in the list | Hide it. It leaves the list until you show it again; kept for each source, on this device. With a mouse the button shows while the pointer is on the row. On a touch screen: press the row until it lifts, then drag it to the left and let go |
+| Show hidden, at the end of a folder | Shows what that folder hides, dimmed. The same button or gesture then brings a row back |
 | Clock, after the note's name | Recent notes: the notes opened before this one, the latest first, to go back to one. Kept on this device |
 | Arrow at the top left of the note | Jump back: shown for two minutes after a link, a section or a highlight chosen in the right panel, or a search took you elsewhere. It returns to the line you were at, one jump at a time, in another note too |
 | Magnifying glass, or `Ctrl+F` | Find in note: a field for the text to look for. Every match is highlighted; `Enter` goes to the next, `Shift+Enter` to the previous, `Esc` closes. In a browser, `Ctrl+F` once more from the field gives the browser's own search |

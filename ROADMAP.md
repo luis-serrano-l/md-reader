@@ -39,10 +39,6 @@ Local sources need a new command that goes through the path guard; GitHub source
 note read (the kept notes help) or GitHub's own code search, which wants a token and only
 knows the default branch.
 
-**Hidden folders and files.** A folder or a file can be hidden and stays hidden until its
-parent folder is asked to show what it hides; from there more can be hidden or shown again.
-Kept for each source, like the open folders.
-
 ### The note
 
 **Folded text.** A line with a triangle at its left that opens the text or diagram folded
@@ -114,6 +110,10 @@ notes once and publishes plain pages.
 - Full screen, book mode and the page under the clock on a real iPhone or iPad (tried in
   Chrome with device emulation only).
 - Reloading a note in pages view when its file changes.
+- Hiding a row on a real touch screen: the long press and the drag to the left were tried in
+  Chrome with touch emulated only. Not seen on an iPhone or iPad: that iOS selects no text
+  and shows no menu of its own on the long press, and the short vibration. Nor the hover
+  button in the desktop app's window.
 - The settings dialog on a real iPhone (its footer was measured at 390 px wide with touch
   emulated in Chrome: three buttons on two lines, nothing outside the dialog), and in
   Safari and the desktop window, where a click outside is closed by the page's own code (tried

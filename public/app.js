@@ -7,7 +7,10 @@ import { icon, setIcon, fillIcons } from './icons.js';
 import { isRef } from './github-url.js'; // `sourceAddress` too, when Print comes back (noteAddress)
 import { findMatches } from './find.js';
 import { clean, visit, without } from './recent.js';
-import { clean as cleanFolders, setOpen, prune as pruneFolders, filterTree } from './tree.js';
+import {
+  clean as cleanFolders, setOpen, prune as pruneFolders, filterTree, setHidden, pruneHidden, withoutHidden, hiddenAmong,
+  GESTURE, gestureStep, gestureEnd,
+} from './tree.js';
 import { samePlace, push as pushJump, pop as popJump, withoutRoot } from './jumps.js';
 import { COLORS as MARK_COLORS, flatten, anchor, resolve as resolveMark, clean as cleanMarks, add as addMark, update as updateMark, remove as removeMark } from './highlights.js';
 import { clean as cleanChecks, apply as applyChecked, toggle as toggleCheck } from './checks.js';
@@ -231,6 +234,9 @@ async function fillTree(root) {
     const kept = openDirs(root.id);
     const still = pruneFolders(kept, tree.nodes);
     if (still.length !== kept.length) store.set(openKey(root.id), still);
+    const hidden = hiddenPaths(root.id);
+    const there = pruneHidden(hidden, tree.nodes);
+    if (there.length !== hidden.length) store.set(hiddenKey(root.id), there);
   }
   showTree(root);
   return true;
@@ -249,11 +255,13 @@ function showTree(root) {
   const note = (textContent) => el('p', { className: 'root-note', textContent });
   const tree = root.tree;
   const narrowed = filtering();
-  const nodes = tree ? filterTree(tree.nodes, noteFilter.value) : [];
+  const hidden = new Set(hiddenPaths(root.id));
+  // A hidden note is not found by its name either.
+  const nodes = !tree ? [] : narrowed ? filterTree(withoutHidden(tree.nodes, hidden), noteFilter.value) : tree.nodes;
   root.el.hidden = narrowed && !nodes.length;
   if (!tree) return root.body.replaceChildren(note(root.treeError));
-  const open = narrowed ? null : new Set(openDirs(root.id));
-  root.body.replaceChildren(tree.nodes.length ? renderTree(root.id, nodes, open) : note('No .md files in this folder.'));
+  const view = { open: narrowed ? null : new Set(openDirs(root.id)), hidden, shown: shownHidden(root.id) };
+  root.body.replaceChildren(tree.nodes.length ? renderTree(root.id, nodes, view, '') : note('No .md files in this folder.'));
   if (tree.truncated) root.body.append(note('Large folder: list cut short.'));
 }
 
@@ -318,22 +326,31 @@ const hasFolders = (root) => !!root.github && root.kind !== 'file' && isRef(root
 const sourceLine = (root) =>
   root.github ? [root.github.repo, root.github.ref, root.github.sub].filter(Boolean).join(' · ') : shortPath(root.path);
 
-function renderTree(rootId, nodes, open) {
+// One level of the list: the rows of a folder (`parent`), or of the top of a source ('').
+// `view` is { open: the folders the reader opened (null while the list is narrowed by name:
+// all open), hidden: the hidden paths, shown: the folders whose hidden rows are shown }.
+function renderTree(rootId, nodes, view, parent) {
   const list = el('ul', { className: 'tree' });
+  const showing = view.shown.has(parent);
   for (const node of nodes) {
+    const hidden = view.hidden.has(node.path);
+    if (hidden && !showing) continue;
+    const row = el('li', { className: hidden ? 'row hidden-row' : 'row' });
+    row.dataset.root = rootId;
+    row.dataset.path = node.path;
     if (node.type === 'dir') {
-      const dir = el('details', { className: 'dir', open: !open || open.has(node.path) }, [
+      const dir = el('details', { className: 'dir', open: !view.open || view.open.has(node.path) }, [
         el('summary', { textContent: node.name }),
-        renderTree(rootId, node.children, open),
+        renderTree(rootId, node.children, view, node.path),
       ]);
       dir.dataset.path = node.path;
       dir.addEventListener('toggle', () => {
         // Opened to show the open note (markActive): not the reader's choice, so not kept.
         if (dir.dataset.byNote) return void delete dir.dataset.byNote;
-        if (!open) return; // the list is narrowed by name: every folder is shown open
+        if (!view.open) return; // the list is narrowed by name: every folder is shown open
         store.set(openKey(rootId), setOpen(openDirs(rootId), node.path, dir.open));
       });
-      list.append(el('li', {}, [dir]));
+      row.append(dir);
     } else {
       const stem = node.name.replace(/\.md$/i, '');
       const button = el('button', { type: 'button', className: 'file' }, [
@@ -348,11 +365,129 @@ function renderTree(rootId, nodes, open) {
         if (isNarrow()) showPanel('sidebar', false);
         app.classList.remove('list'); // the list shown over a note in full screen
       });
-      list.append(el('li', {}, [button]));
+      row.append(button);
     }
+    // With a mouse: a button at the end of the row, shown while the pointer is on it. On a
+    // touch screen the row is pressed long and dragged to the left instead (below).
+    const label = hidden ? `Show ${node.name} again` : `Hide ${node.name} (it stays hidden until you show it again)`;
+    const hide = el('button', { type: 'button', className: 'icon-btn row-hide', title: label, ariaLabel: label }, [icon(hidden ? 'eye' : 'eye-off')]);
+    hide.addEventListener('click', () => toggleHidden(rootId, node.path));
+    row.append(hide);
+    list.append(row);
+  }
+  // A folder that hides something says so, and can show it. Not while the list is narrowed.
+  const count = view.open ? hiddenAmong(nodes, view.hidden) : 0;
+  if (count) {
+    const toggle = el('button', { type: 'button', className: 'show-hidden', textContent: showing ? `Hide hidden (${count})` : `Show hidden (${count})` });
+    toggle.setAttribute('aria-pressed', String(showing));
+    toggle.addEventListener('click', () => {
+      if (showing) view.shown.delete(parent);
+      else view.shown.add(parent);
+      redrawTree(rootId);
+    });
+    list.append(el('li', {}, [toggle]));
   }
   return list;
 }
+
+// ---------- Hidden folders and files ----------
+// A folder or a file can be hidden: it leaves the list (and the search by name) until it is
+// shown again. Kept for each source on this device (`mdr:hidden:<source>`, tree.js); a
+// removed source takes its list along. A folder that hides something ends with a "Show
+// hidden" row: with it on (in memory only, `shownHiddenOf`) the hidden rows are there,
+// dimmed, and the same button or gesture brings one back.
+const hiddenKey = (id) => `hidden:${id}`;
+const hiddenPaths = (id) => cleanFolders(store.get(hiddenKey(id), []));
+const shownHiddenOf = new Map(); // source -> the folders ('' is its top) whose hidden rows are shown
+function shownHidden(id) {
+  if (!shownHiddenOf.has(id)) shownHiddenOf.set(id, new Set());
+  return shownHiddenOf.get(id);
+}
+function redrawTree(rootId) {
+  const root = state.roots.find((r) => r.id === rootId);
+  if (!root?.body) return;
+  showTree(root);
+  showFilterNone();
+  markActive();
+}
+function toggleHidden(rootId, path) {
+  const list = hiddenPaths(rootId);
+  store.set(hiddenKey(rootId), setHidden(list, path, !list.includes(path)));
+  redrawTree(rootId);
+}
+
+// The gesture on a touch screen (rules in tree.js: gestureStep, gestureEnd). Press a row
+// long: it lifts. Drag it to the left: it follows the finger, and past the threshold it is
+// hidden (or brought back) when the finger lifts. Let go before that, move up or down
+// first, or only press: the row goes back and nothing changes; the click that would follow
+// is not acted on. A finger that moves before the press is long enough is a scroll.
+let grab = null; // { face, row, id, x, y, state, timer }
+let swallowClick = 0; // until when a click on the list is the end of a press, not a choice
+function letGo(settle = true) {
+  if (!grab) return;
+  clearTimeout(grab.timer);
+  const { face, id } = grab;
+  grab = null;
+  if (!face.classList.contains('lifted')) return;
+  face.classList.remove('lifted', 'will-hide');
+  face.classList.toggle('settling', settle); // glides back (app.css)
+  face.style.translate = '';
+  try { face.releasePointerCapture(id); } catch { /* it was not captured, or is already let go */ }
+}
+rootsEl.addEventListener('pointerdown', (event) => {
+  letGo(false);
+  if (event.pointerType === 'mouse' || !event.isPrimary) return;
+  const face = event.target.closest('.tree .dir > summary, .tree .file');
+  const row = face?.closest('.row');
+  if (!row) return;
+  const mine = { face, row, id: event.pointerId, x: event.clientX, y: event.clientY, state: 'waiting' };
+  mine.timer = setTimeout(() => {
+    if (grab !== mine) return;
+    mine.state = 'grabbed';
+    face.classList.remove('settling');
+    face.classList.add('lifted');
+    try { face.setPointerCapture(mine.id); } catch { /* the finger is already gone */ }
+    navigator.vibrate?.(8);
+  }, GESTURE.press);
+  grab = mine;
+});
+rootsEl.addEventListener('pointermove', (event) => {
+  if (!grab || event.pointerId !== grab.id) return;
+  const dx = event.clientX - grab.x;
+  const dy = event.clientY - grab.y;
+  grab.state = gestureStep(grab.state, dx, dy);
+  if (grab.state === 'off') return letGo();
+  if (grab.state !== 'dragging') return;
+  grab.face.style.translate = `${Math.min(0, dx)}px 0`;
+  grab.face.classList.toggle('will-hide', gestureEnd('dragging', dx) === 'toggle');
+});
+rootsEl.addEventListener('pointerup', (event) => {
+  if (!grab || event.pointerId !== grab.id) return;
+  const { state: how, row } = grab;
+  const act = gestureEnd(how, event.clientX - grab.x);
+  if (how !== 'waiting') swallowClick = performance.now() + 150; // it was a press, not a tap: its click follows at once
+  letGo(act !== 'toggle');
+  if (act === 'toggle') toggleHidden(row.dataset.root, row.dataset.path);
+});
+// The browser took the touch for itself (the list is being scrolled): the row goes back.
+rootsEl.addEventListener('pointercancel', (event) => { if (grab && event.pointerId === grab.id) letGo(); });
+rootsEl.addEventListener('click', (event) => {
+  if (performance.now() > swallowClick) return;
+  swallowClick = 0;
+  event.preventDefault();
+  event.stopPropagation();
+}, true);
+// No menu of the system on a long press of a row (text selection and the iOS callout are
+// switched off in app.css); a right click with a mouse keeps its menu.
+let lastPointer = 'mouse';
+rootsEl.addEventListener('pointerdown', (event) => { lastPointer = event.pointerType; }, true);
+rootsEl.addEventListener('contextmenu', (event) => {
+  if ((grab || lastPointer !== 'mouse') && event.target.closest('.tree')) event.preventDefault();
+});
+// While a row is held the page does not scroll under it (iOS, where touch-action is not enough).
+rootsEl.addEventListener('touchmove', (event) => {
+  if (grab && grab.state !== 'waiting' && event.cancelable) event.preventDefault();
+}, { passive: false });
 
 function markActive() {
   for (const button of rootsEl.querySelectorAll('.file')) {
@@ -391,6 +526,8 @@ async function removeRoot(root) {
   store.removeAll(`marks:${root.id}:`); // the highlights of its notes
   store.removeAll(`checks:${root.id}:`); // and the boxes ticked in them
   store.remove(openKey(root.id)); // and which of its folders were open
+  store.remove(hiddenKey(root.id)); // or hidden
+  shownHiddenOf.delete(root.id);
   await loadRoots();
   if (!state.current) showWelcome();
 }
@@ -2463,6 +2600,9 @@ async function addGithub() {
       await backend.removeRoot(root.id);
       have.delete(sub);
       removed += 1;
+      store.remove(openKey(root.id));
+      store.remove(hiddenKey(root.id));
+      shownHiddenOf.delete(root.id);
       dropKept(root.id);
       setRecent(without(state.recent, root.id));
       dropJumps(root.id);
