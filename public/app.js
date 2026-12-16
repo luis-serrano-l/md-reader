@@ -10,7 +10,7 @@ import { MAX_HITS, MAX_NOTES, cleanQuery, searchText, inScope, filePaths, pieces
 import { clean, visit, without } from './recent.js';
 import {
   clean as cleanFolders, setOpen, prune as pruneFolders, filterTree, setHidden, pruneHidden, withoutHidden, hiddenAmong,
-  GESTURE, gestureStep, gestureEnd,
+  gestureStep, gestureEnd,
 } from './tree.js';
 import { samePlace, push as pushJump, pop as popJump, withoutRoot } from './jumps.js';
 import { COLORS as MARK_COLORS, flatten, anchor, resolve as resolveMark, clean as cleanMarks, add as addMark, update as updateMark, remove as removeMark } from './highlights.js';
@@ -417,23 +417,34 @@ function toggleHidden(rootId, path) {
   redrawTree(rootId);
 }
 
-// The gesture on a touch screen (rules in tree.js: gestureStep, gestureEnd). Press a row
-// long: it lifts. Drag it to the left: it follows the finger, and past the threshold it is
-// hidden (or brought back) when the finger lifts. Let go before that, move up or down
-// first, or only press: the row goes back and nothing changes; the click that would follow
-// is not acted on. A finger that moves before the press is long enough is a scroll.
-let grab = null; // { face, row, id, x, y, state, timer }
-let swallowClick = 0; // until when a click on the list is the end of a press, not a choice
+// The gesture on a touch screen (rules in tree.js: gestureStep, gestureEnd). Swipe a row to
+// the left: it follows the finger, the space it leaves says "Hide", and past the threshold
+// it is hidden when the finger lifts. A hidden row is brought back the same way to the
+// right ("Show"). Let go before that and the row goes back; up or down first is a scroll.
+// The click that would follow a swipe is not acted on.
+let grab = null; // { face, row, id, x, y, dir, state, hint }
+let swallowClick = 0; // until when a click on the list is the end of a swipe, not a choice
 function letGo(settle = true) {
   if (!grab) return;
-  clearTimeout(grab.timer);
-  const { face, id } = grab;
+  const { face, id, hint } = grab;
   grab = null;
-  if (!face.classList.contains('lifted')) return;
-  face.classList.remove('lifted', 'will-hide');
+  if (!hint) return;
+  hint.remove();
+  face.classList.remove('swiping');
   face.classList.toggle('settling', settle); // glides back (app.css)
   face.style.translate = '';
   try { face.releasePointerCapture(id); } catch { /* it was not captured, or is already let go */ }
+}
+// What shows in the space the row leaves: the way to go on, and what letting go will do.
+function swipeHint(row, face, dir) {
+  const hint = document.createElement('span');
+  hint.className = `swipe-hint ${dir < 0 ? 'to-hide' : 'to-show'}`;
+  hint.setAttribute('aria-hidden', 'true');
+  hint.append(icon(dir < 0 ? 'eye-off' : 'eye'), dir < 0 ? '\u2039 Hide' : 'Show \u203a');
+  hint.style.top = `${face.offsetTop}px`;
+  hint.style.height = `${face.offsetHeight}px`;
+  row.append(hint);
+  return hint;
 }
 rootsEl.addEventListener('pointerdown', (event) => {
   letGo(false);
@@ -441,32 +452,30 @@ rootsEl.addEventListener('pointerdown', (event) => {
   const face = event.target.closest('.tree .dir > summary, .tree .file');
   const row = face?.closest('.row');
   if (!row) return;
-  const mine = { face, row, id: event.pointerId, x: event.clientX, y: event.clientY, state: 'waiting' };
-  mine.timer = setTimeout(() => {
-    if (grab !== mine) return;
-    mine.state = 'grabbed';
-    face.classList.remove('settling');
-    face.classList.add('lifted');
-    try { face.setPointerCapture(mine.id); } catch { /* the finger is already gone */ }
-    navigator.vibrate?.(8);
-  }, GESTURE.press);
-  grab = mine;
+  face.classList.remove('settling');
+  const dir = row.classList.contains('hidden-row') ? 1 : -1;
+  grab = { face, row, id: event.pointerId, x: event.clientX, y: event.clientY, dir, state: 'waiting', hint: null };
 });
 rootsEl.addEventListener('pointermove', (event) => {
   if (!grab || event.pointerId !== grab.id) return;
   const dx = event.clientX - grab.x;
   const dy = event.clientY - grab.y;
-  grab.state = gestureStep(grab.state, dx, dy);
+  grab.state = gestureStep(grab.state, dx, dy, grab.dir);
   if (grab.state === 'off') return letGo();
   if (grab.state !== 'dragging') return;
-  grab.face.style.translate = `${Math.min(0, dx)}px 0`;
-  grab.face.classList.toggle('will-hide', gestureEnd('dragging', dx) === 'toggle');
+  if (!grab.hint) {
+    grab.hint = swipeHint(grab.row, grab.face, grab.dir);
+    grab.face.classList.add('swiping');
+    try { grab.face.setPointerCapture(grab.id); } catch { /* the finger is already gone */ }
+  }
+  grab.face.style.translate = `${grab.dir < 0 ? Math.min(0, dx) : Math.max(0, dx)}px 0`;
+  grab.hint.classList.toggle('ready', gestureEnd('dragging', dx, grab.dir) === 'toggle');
 });
 rootsEl.addEventListener('pointerup', (event) => {
   if (!grab || event.pointerId !== grab.id) return;
-  const { state: how, row } = grab;
-  const act = gestureEnd(how, event.clientX - grab.x);
-  if (how !== 'waiting') swallowClick = performance.now() + 150; // it was a press, not a tap: its click follows at once
+  const { state: how, row, dir } = grab;
+  const act = gestureEnd(how, event.clientX - grab.x, dir);
+  if (how === 'dragging') swallowClick = performance.now() + 150; // it was a swipe, not a tap: its click follows at once
   letGo(act !== 'toggle');
   if (act === 'toggle') toggleHidden(row.dataset.root, row.dataset.path);
 });
@@ -478,16 +487,9 @@ rootsEl.addEventListener('click', (event) => {
   event.preventDefault();
   event.stopPropagation();
 }, true);
-// No menu of the system on a long press of a row (text selection and the iOS callout are
-// switched off in app.css); a right click with a mouse keeps its menu.
-let lastPointer = 'mouse';
-rootsEl.addEventListener('pointerdown', (event) => { lastPointer = event.pointerType; }, true);
-rootsEl.addEventListener('contextmenu', (event) => {
-  if ((grab || lastPointer !== 'mouse') && event.target.closest('.tree')) event.preventDefault();
-});
-// While a row is held the page does not scroll under it (iOS, where touch-action is not enough).
+// While a row follows the finger the page does not scroll under it (iOS, where touch-action is not enough).
 rootsEl.addEventListener('touchmove', (event) => {
-  if (grab && grab.state !== 'waiting' && event.cancelable) event.preventDefault();
+  if (grab?.state === 'dragging' && event.cancelable) event.preventDefault();
 }, { passive: false });
 
 function markActive() {

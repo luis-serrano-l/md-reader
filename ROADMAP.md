@@ -96,10 +96,11 @@ notes once and publishes plain pages.
 - Full screen, book mode and the page under the clock on a real iPhone or iPad (tried in
   Chrome with device emulation only).
 - Reloading a note in pages view when its file changes.
-- Hiding a row on a real touch screen: the long press and the drag to the left were tried in
-  Chrome with touch emulated only. Not seen on an iPhone or iPad: that iOS selects no text
-  and shows no menu of its own on the long press, and the short vibration. Nor the hover
-  button in the desktop app's window.
+- Hiding a row on a real touch screen: the swipe to the left (hide) and to the right (show)
+  were tried in Chrome with touch emulated only. Not seen on an iPhone or iPad: that a swipe
+  to the right which starts at the left edge of the screen is not taken by Safari as "back",
+  and that a scroll of the list never hides a row by accident. Nor the hover button in the
+  desktop app's window.
 - The settings dialog on a real iPhone (its footer was measured at 390 px wide with touch
   emulated in Chrome: three buttons on two lines, nothing outside the dialog), and in
   Safari and the desktop window, where a click outside is closed by the page's own code (tried

@@ -179,13 +179,15 @@ file busy".
   deletes it). A hidden row leaves the list and the search by name; the folder it was in
   ends with a "Show hidden (n)" row (on or off in memory only, `shownHiddenOf`), which shows
   them dimmed (`.hidden-row`). Each row is an `li.row` with a `.row-hide` button, shown on
-  hover where there is a mouse (`(hover: hover)`). On a touch screen the row is pressed long
-  and dragged to the left (`app.js`, "Hidden folders and files": pointer events on
-  `#mdr-roots`; the rules are `gestureStep` and `gestureEnd` in `tree.js`, tested): a move
-  before the press is long enough is a scroll, up or down first lets go, a long press alone
-  does nothing and its click is not acted on. `touch-action: pan-y` on the rows leaves the
-  scroll to the browser; `user-select` and `-webkit-touch-callout` keep iOS from selecting
-  the name or showing its menu.
+  hover where there is a mouse (`(hover: hover)`). On a touch screen a row is swiped to
+  the left to hide it, a hidden one to the right to show it, with no long press (`app.js`,
+  "Hidden folders and files": pointer events on `#mdr-roots`; the rules are `gestureStep`
+  and `gestureEnd` in `tree.js`, tested): the first move past the slop decides, up or down
+  or the wrong way is no gesture, and the click after a swipe is not acted on. The row
+  follows the finger and uncovers a `.swipe-hint` ("‹ Hide" or "Show ›" with the eye, bold
+  past the threshold), which `app.js` adds to the `li.row` for the time of the swipe.
+  `touch-action: pan-y` on the rows leaves the scroll to the browser; `user-select` and
+  `-webkit-touch-callout` keep iOS from selecting the name or showing its menu.
 - `public/search.js`: search a text in all notes. `cleanQuery`, `searchText`, `inScope`,
   `filePaths`, `pieces` and `pickMatch`, pure, tested in `test/search.test.js`: one result
   for each line that holds the text (case ignored, `fold` of `find.js`), at least 2

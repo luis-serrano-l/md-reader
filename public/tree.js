@@ -95,17 +95,14 @@ export function hiddenAmong(nodes, hidden) {
 }
 
 // The hide gesture on a touch screen, as a function of what the finger did, so the rules can
-// be tested: a long press grabs the row, a drag to the left past `far` hides it.
-//   before the press is long enough: a move further than `slop` is a scroll or a swipe
-//   after it: up or down first lets go; sideways first, the row follows the finger
-export const GESTURE = { press: 450, slop: 8, far: 89 };
-export function gestureStep(state, dx, dy) {
-  if (state === 'waiting') return Math.hypot(dx, dy) > GESTURE.slop ? 'off' : 'waiting';
-  if (state === 'grabbed') {
-    if (Math.abs(dy) > GESTURE.slop && Math.abs(dy) >= Math.abs(dx)) return 'off';
-    return Math.abs(dx) > GESTURE.slop ? 'dragging' : 'grabbed';
-  }
-  return state; // 'dragging' stays until the finger lifts; 'off' is over
+// be tested: a swipe to the left hides a row, a swipe to the right brings a hidden one back
+// (`dir`: -1 or 1). The first move further than `slop` decides: sideways and the right way,
+// the row follows the finger; anything else is a scroll or no gesture. Let go past `far`.
+export const GESTURE = { slop: 8, far: 89 };
+export function gestureStep(state, dx, dy, dir = -1) {
+  if (state !== 'waiting') return state; // 'dragging' stays until the finger lifts; 'off' is over
+  if (Math.hypot(dx, dy) <= GESTURE.slop) return 'waiting';
+  return Math.abs(dx) > Math.abs(dy) && dx * dir > 0 ? 'dragging' : 'off';
 }
 // What lifting the finger does: 'toggle' (hide, or bring back) or nothing.
-export const gestureEnd = (state, dx) => (state === 'dragging' && dx <= -GESTURE.far ? 'toggle' : 'none');
+export const gestureEnd = (state, dx, dir = -1) => (state === 'dragging' && dx * dir >= GESTURE.far ? 'toggle' : 'none');

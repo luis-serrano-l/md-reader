@@ -77,31 +77,33 @@ test('a folder knows how many of its rows are hidden, and gone paths leave the l
   assert.deepEqual(pruneHidden(['os/alpha.md', 'gone.md', 'net'], TREE), ['os/alpha.md', 'net']);
 });
 
-test('the hide gesture: a long press, then a drag to the left past the threshold', () => {
-  const far = -GESTURE.far;
-  // press held, then left
-  let state = gestureStep('grabbed', -20, 2);
+test('the hide gesture: a swipe to the left past the threshold hides', () => {
+  const state = gestureStep('waiting', -20, 2);
   assert.equal(state, 'dragging');
-  assert.equal(gestureEnd(state, far - 1), 'toggle');
-  assert.equal(gestureEnd(state, far + 1), 'none'); // let go before the threshold
-  assert.equal(gestureEnd(state, GESTURE.far + 40), 'none'); // to the right
-  // a long press alone
-  assert.equal(gestureStep('grabbed', 1, 2), 'grabbed');
-  assert.equal(gestureEnd('grabbed', 0), 'none');
-  // up or down first lets go, and a later move to the left does not take it back
-  state = gestureStep('grabbed', -3, 20);
-  assert.equal(state, 'off');
-  assert.equal(gestureStep(state, -200, 20), 'off');
-  assert.equal(gestureEnd(state, -200), 'none');
+  assert.equal(gestureEnd(state, -GESTURE.far), 'toggle');
+  assert.equal(gestureEnd(state, -GESTURE.far + 1), 'none'); // let go before the threshold
+  assert.equal(gestureEnd(state, GESTURE.far + 40), 'none'); // back and out to the right
   // once it follows the finger, drifting up or down does not drop it
   assert.equal(gestureStep('dragging', -100, 60), 'dragging');
 });
 
-test('an ordinary swipe or scroll is never the hide gesture', () => {
-  // the finger moved before the press was long enough
-  assert.equal(gestureStep('waiting', -30, 0), 'off');
+test('the show gesture: a hidden row is swiped to the right', () => {
+  const state = gestureStep('waiting', 20, 2, 1);
+  assert.equal(state, 'dragging');
+  assert.equal(gestureEnd(state, GESTURE.far, 1), 'toggle');
+  assert.equal(gestureEnd(state, GESTURE.far - 1, 1), 'none');
+  assert.equal(gestureEnd(state, -200, 1), 'none');
+  // the other way is no gesture for either kind of row
+  assert.equal(gestureStep('waiting', -20, 2, 1), 'off');
+  assert.equal(gestureStep('waiting', 20, 2), 'off');
+});
+
+test('a scroll, a tap or a slanted move is never the gesture', () => {
   assert.equal(gestureStep('waiting', 0, 30), 'off');
+  assert.equal(gestureStep('waiting', -12, 14), 'off'); // more down than sideways
   assert.equal(gestureStep('waiting', 2, 3), 'waiting');
   assert.equal(gestureEnd('waiting', -200), 'none');
+  // up or down first lets go, and a later move to the left does not take it back
+  assert.equal(gestureStep('off', -200, 20), 'off');
   assert.equal(gestureEnd('off', -200), 'none');
 });
