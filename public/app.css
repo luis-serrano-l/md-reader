@@ -27,7 +27,7 @@
   --ui-font: "Noto Sans", "DejaVu Sans", system-ui, sans-serif;
   /* Sizes and spaces follow the golden ratio: the steps are 3 5 8 13 21 34 55 89 ... 233 377 610 px
      (each the one before times phi, 1.618), with a half step (times its root, 1.272) where a
-     whole one is too far: 27, 43, 296, 480. Text sizes are quarter steps around 13px. */
+     whole one is too far: 27, 43, 296, 480, 776. Text sizes are quarter steps around 13px. */
   --sidebar-w: 296px;           /* the outline's width and a half step */
   --outline-w: 233px;
   --over-w: min(377px, 85.4vw); /* a panel that lies over the note */
@@ -162,7 +162,7 @@ a.btn { text-decoration: none; }
    show it. The browser keeps the scroll up and down and hands over the moves sideways. The
    row covers the hint until it slides off it. */
 .tree .file, .tree .dir > summary { touch-action: pan-y; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
-.tree .swiping { position: relative; z-index: 1; box-shadow: 0 1px 8px var(--ui-shadow); }
+.tree .swiping { position: relative; z-index: 1; box-shadow: 0 3px 8px var(--ui-shadow); }
 .tree .swiping:not(.active) { background: var(--ui-bg); }
 .swipe-hint { position: absolute; display: flex; align-items: center; gap: 5px; color: var(--ui-muted); font-size: var(--text-s);
               white-space: nowrap; pointer-events: none; }
@@ -170,7 +170,7 @@ a.btn { text-decoration: none; }
 .swipe-hint.to-show { left: 8px; }
 .swipe-hint .icon { width: 16.5px; height: 16.5px; }
 .swipe-hint.ready { color: var(--ui-accent); font-weight: 700; }
-.tree .settling { transition: translate 0.2s ease-out; }
+.tree .settling { transition: translate 0.12s ease-out; }
 @media (prefers-reduced-motion: reduce) { .tree .settling { transition: none; } }
 
 /* Main column */
@@ -240,7 +240,7 @@ a.btn { text-decoration: none; }
 /* From the note to all notes: the same text, looked for everywhere. */
 .find-all { flex: none; display: flex; align-items: center; gap: 5px; height: var(--btn); padding: 0 8px; font-size: var(--text-s); white-space: nowrap; }
 .find-all .icon { width: 21px; height: 21px; }
-@media (max-width: 720px) { .find-all-label { display: none; } .find-all { width: var(--btn); justify-content: center; padding: 0; } }
+@media (max-width: 776px) { .find-all-label { display: none; } .find-all { width: var(--btn); justify-content: center; padding: 0; } }
 .find-count { flex: none; min-width: 55px; padding: 0 5px; text-align: center; font-size: var(--text-s); color: var(--ui-muted);
               font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* Smaller, the size, larger: one control. */
@@ -402,12 +402,12 @@ a.btn { text-decoration: none; }
 .search-hit .search-line { flex: none; min-width: 34px; text-align: right; color: var(--ui-muted); font-size: var(--text-s);
                            font-variant-numeric: tabular-nums; }
 .search-hit .search-text { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: var(--loose); }
-.search-hit mark { background: var(--mark-yellow); color: var(--mark-ink, #1f1f1f); border-radius: 2px; padding: 0 1px; }
+.search-hit mark { background: var(--mark-yellow); color: var(--mark-ink, #1f1f1f); border-radius: 3px; }
 @media (pointer: coarse) {
   .picker.search .picker-path input { font-size: 16px; } /* 16px: an iPhone does not zoom into the field */
   .search-hit, .search-scope label { min-height: var(--tap); }
 }
-@media (max-width: 420px) {
+@media (max-width: 480px) {
   .picker.search .segmented { flex-direction: column; }
 }
 
@@ -422,7 +422,7 @@ a.btn { text-decoration: none; }
 .settings .picker-actions { flex-wrap: wrap; justify-content: flex-end; }
 .settings .picker-count { display: none; }
 .settings #mdr-settings-reset { margin-right: auto; }
-@media (max-width: 420px) { .settings #mdr-settings-reset { flex-basis: 100%; } } /* a phone: a line of its own */
+@media (max-width: 480px) { .settings #mdr-settings-reset { flex-basis: 100%; } } /* a phone: a line of its own */
 .settings-grid { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 13px; align-items: center; }
 .settings-grid label, .settings-grid > span { color: var(--ui-muted); }
 .settings-grid select { font: inherit; padding: 5px 8px; border: 1px solid var(--ui-line); border-radius: var(--radius);
