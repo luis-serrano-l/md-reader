@@ -64,6 +64,10 @@ body { background: var(--ui-bg); color: var(--ui-ink); font-family: var(--ui-fon
 .outline { grid-column: 3; }
 
 /* Buttons: a tinted fill and no border; the filled accent is kept for the one main action. */
+/* Two quick taps are two taps, not the browser's double-tap zoom (next match, next page):
+   on the whole page, the note included, and on the controls by name for a browser that
+   only looks at the element touched. Pinch zoom and scrolling stay. */
+html, button, summary, label, select, input { touch-action: manipulation; }
 .btn { font: inherit; font-weight: 500; padding: 8px 13px; border: 0; border-radius: var(--radius); background: var(--ui-btn);
        color: var(--ui-ink); cursor: pointer; white-space: nowrap; transition: background-color 0.12s, transform 0.06s; }
 .btn:hover { background: var(--ui-btn-hover); }
