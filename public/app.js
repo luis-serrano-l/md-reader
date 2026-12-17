@@ -304,6 +304,7 @@ function showNoteFilter(shown) {
   if (inside) noteFilterOpen.focus();
 }
 noteFilterOpen.addEventListener('click', () => showNoteFilter(noteFilterBox.hidden));
+$('mdr-note-filter-close').addEventListener('click', () => showNoteFilter(false));
 noteFilter.addEventListener('input', applyNoteFilter);
 noteFilter.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') {

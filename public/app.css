@@ -105,10 +105,14 @@ a.btn { text-decoration: none; }
 .sidebar-head .brand { flex: 1; }
 .brand { font-weight: 700; color: var(--ui-head); letter-spacing: 0.01em; }
 .roots { overflow-y: auto; overflow-x: hidden; padding: 8px 5px calc(21px + env(safe-area-inset-bottom)); flex: 1; }
-/* The field above the list: the notes whose name holds what was typed (app.js, tree.js). */
-.note-filter { padding: 8px 13px 0; }
+/* The field above the list: the notes whose name holds what was typed (app.js, tree.js).
+   While it is shown it takes the head's place, with its own close button: same height,
+   same line under it. */
+.note-filter { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: var(--tap); align-items: center;
+               gap: 0 8px; padding: 8px 13px; border-bottom: 1px solid var(--ui-line); }
 .note-filter input { display: block; box-sizing: border-box; width: 100%; }
-.note-filter-none { margin: 8px 0 0; color: var(--ui-muted); font-size: var(--text-s); }
+.note-filter-none { grid-column: 1 / -1; margin: 5px 0 0; color: var(--ui-muted); font-size: var(--text-s); }
+.sidebar:has(.note-filter:not([hidden])):not(:has(.roots-empty)) .sidebar-head { display: none; }
 .note-filter[hidden], .sidebar:has(.roots-empty) :is(.note-filter, #mdr-note-filter-open) { display: none; } /* nothing to look through yet */
 .roots-empty { color: var(--ui-muted); padding: 8px; line-height: var(--loose); }
 
@@ -236,9 +240,9 @@ a.btn { text-decoration: none; }
 .find { display: none; flex: 0 1 auto; align-items: center; gap: 3px; min-width: 0; }
 .bar.finding .find { display: flex; }
 /* The search takes the bar's place: nothing else is shown until its close button ends it.
-   It stays at the right, where its icon is. */
+   It is in the middle of the bar. */
 .bar.finding > :not(.find) { display: none; }
-.bar.finding { justify-content: flex-end; }
+.bar.finding { justify-content: center; }
 .find input, .note-filter input { height: var(--btn); padding: 0 13px; font: inherit; font-size: var(--text-s);
               border: 1px solid var(--ui-line); border-radius: var(--radius); background: var(--ui-field); color: var(--ui-ink);
               appearance: none; -webkit-appearance: none; }
@@ -531,7 +535,7 @@ a.btn { text-decoration: none; }
   .bar .icon-btn { width: var(--btn); }
   .crumb-root { display: none; }
   .desk { padding-top: 8px; padding-bottom: calc(34px + env(safe-area-inset-bottom)); }
-  .sidebar-head { padding-top: 5px; padding-bottom: 5px; }
+  .sidebar-head, .note-filter { padding-top: 5px; padding-bottom: 5px; }
   .file, .root summary, .dir summary { padding-top: 5px; padding-bottom: 5px; }
   .notice { margin-top: 5.6vh; }
   .picker-form { padding-top: 13px; gap: 8px; }

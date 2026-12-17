@@ -182,8 +182,9 @@ file busy".
   while it has text (`filtering()`): all folders open, a source without a match hidden, and
   no open or closed folder or source is stored meanwhile. The field is hidden until its
   button at the top of the list (`#mdr-note-filter-open`) or Ctrl+E asks for it
-  (`showNoteFilter()`); `Esc` or the button again puts it away and empties it, `Enter`
-  opens the first match.
+  (`showNoteFilter()`); while it is shown it takes the place of the head of the list
+  (brand and buttons hidden, `app.css`), and `Esc` or its close button
+  (`#mdr-note-filter-close`) puts it away and empties it; `Enter` opens the first match.
   Hidden folders and files (`setHidden`, `pruneHidden`, `withoutHidden`, `hiddenAmong`):
   a list of paths for each source (`mdr:hidden:<source>`, this device only; `removeRoot`
   deletes it). A hidden row leaves the list and the search by name; the folder it was in
