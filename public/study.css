@@ -101,18 +101,21 @@
    page cut off goes on as div.fold.cont. */
 .sheet .fold { margin: 0 0 10pt; }
 .sheet .fold > summary { list-style: none; cursor: pointer; font-family: var(--font-head); font-weight: 600; color: var(--fold-ink);
-                         padding: 2pt 0; break-after: avoid; }
+                         padding: 3pt 0; break-after: avoid; }
 .sheet .fold > summary::-webkit-details-marker { display: none; }
-.sheet .fold > summary::before { content: ""; display: inline-block; width: 0; height: 0; margin: 0 6pt 1pt 1pt; border-style: solid;
-                                 border-width: 3.5pt 0 3.5pt 6pt; border-color: transparent transparent transparent var(--fold-mark); }
-/* Open: drawn pointing down, its top edge level. */
-.sheet .fold[open] > summary::before { border-width: 6pt 3.5pt 0 3.5pt; border-color: var(--fold-mark) transparent transparent transparent;
-                                       margin: 0 6pt 1pt 0; }
+/* The triangle is cut out of a box of one size, so the text beside it never moves. */
+.sheet .fold > summary::before { content: ""; display: inline-block; width: 5pt; height: 5pt; margin: 0 5pt 0 0; background: var(--fold-mark);
+                                 clip-path: polygon(0 0, 100% 50%, 0 100%); print-color-adjust: exact; }
+/* Open: pointing down, its top edge level. */
+.sheet .fold[open] > summary::before { clip-path: polygon(0 0, 100% 0, 50% 100%); }
 .sheet .fold > summary:hover { color: var(--fold-mark); }
 .sheet .fold > summary:focus-visible { outline: 1.5pt solid var(--accent); outline-offset: 1.5pt; }
 .sheet .fold > summary code { font-weight: 400; }
-.sheet .fold[open] > summary { margin-bottom: 6pt; }
-.sheet .fold[open], .sheet div.fold { border-left: 2px solid var(--fold-rule); padding-left: 10pt; }
+/* The line stays where it was when the fold opens: it is pulled back over the indent and the
+   rule, which it covers with the paper, so the rule starts under it. */
+.sheet .fold[open] > summary { margin: 0 0 5pt calc(-8pt - 3px); background: var(--paper); box-shadow: -1px 0 var(--paper); print-color-adjust: exact; }
+.sheet blockquote .fold[open] > summary { background: var(--quote-bg); box-shadow: -1px 0 var(--quote-bg); }
+.sheet .fold[open], .sheet div.fold { border-left: 3px solid var(--fold-rule); padding-left: 8pt; }
 .sheet .fold > :last-child { margin-bottom: 0; }
 
 .sheet code { font-family: var(--font-mono); font-size: 9.8pt; letter-spacing: 0; background: var(--code-bg); color: var(--code-ink);
