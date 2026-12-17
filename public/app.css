@@ -235,6 +235,8 @@ a.btn { text-decoration: none; }
 /* Find in note: the field and its buttons, shown by the search icon or Ctrl+F (.finding). */
 .find { display: none; flex: 0 1 auto; align-items: center; gap: 3px; min-width: 0; }
 .bar.finding .find { display: flex; }
+/* The search icon opened the field: while it is open, its own close button ends it. */
+.bar.finding #mdr-find { display: none; }
 .find input, .note-filter input { height: var(--btn); padding: 0 13px; font: inherit; font-size: var(--text-s);
               border: 1px solid var(--ui-line); border-radius: var(--radius); background: var(--ui-field); color: var(--ui-ink);
               appearance: none; -webkit-appearance: none; }
