@@ -20,12 +20,12 @@
     <aside class="sidebar" id="mdr-sidebar" aria-label="Sources">
       <div class="sidebar-head">
         <span class="brand">md-reader</span>
-        <button type="button" class="icon-btn" id="mdr-search-open" data-icon="search-notes" title="Search a text in all notes (Ctrl+Shift+F)" aria-label="Search a text in all notes"></button>
+        <button type="button" class="icon-btn" id="mdr-note-filter-open" data-icon="search" title="Find a file by its name (Ctrl+E)" aria-label="Find a file by its name" aria-expanded="false" aria-controls="mdr-note-filter-box"></button>
         <button type="button" class="icon-btn add-btn" id="mdr-add" data-icon="folders" title="Add notes to read" aria-label="Add notes to read"></button>
       </div>
-      <search class="note-filter">
-        <input type="search" id="mdr-note-filter" placeholder="Find a note" aria-label="Find a note by its name" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">
-        <p class="note-filter-none" id="mdr-note-filter-none" role="status" hidden>No note has that in its name.</p>
+      <search class="note-filter" id="mdr-note-filter-box" hidden>
+        <input type="search" id="mdr-note-filter" placeholder="Find a file" aria-label="Find a file by its name" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">
+        <p class="note-filter-none" id="mdr-note-filter-none" role="status" hidden>No file has that in its name.</p>
       </search>
       <nav class="roots" id="mdr-roots"></nav>
     </aside>
@@ -42,9 +42,10 @@
           <span class="find-count" id="mdr-find-count" role="status"></span>
           <button type="button" class="icon-btn" id="mdr-find-prev" data-icon="up" title="Previous match (Shift+Enter)" aria-label="Previous match"></button>
           <button type="button" class="icon-btn" id="mdr-find-next" data-icon="down" title="Next match (Enter)" aria-label="Next match"></button>
+          <button type="button" class="btn find-all" id="mdr-find-all" title="Search this text in all notes (Ctrl+Shift+F)" aria-label="Search in all notes"><span data-icon="search-notes"></span><span class="find-all-label">All notes</span></button>
           <button type="button" class="icon-btn" id="mdr-find-close" data-icon="close" title="Close the search (Esc)" aria-label="Close the search"></button>
         </search>
-        <button type="button" class="icon-btn" id="mdr-find" data-icon="search" title="Find in note (Ctrl+F)" aria-label="Find in note" aria-pressed="false"></button>
+        <button type="button" class="icon-btn" id="mdr-find" data-icon="search" title="Find in note (Ctrl+F); in all notes from there (Ctrl+Shift+F)" aria-label="Find in note" aria-pressed="false"></button>
         <button type="button" class="icon-btn" id="mdr-settings-open" data-icon="sliders" title="View, fonts and colours" aria-label="View, fonts and colours"></button>
         <button type="button" class="icon-btn" id="mdr-fullscreen" data-icon="expand" title="Full screen on or off (F). Esc also leaves." aria-label="Full screen" aria-pressed="false"></button>
         <span class="bar-sep" aria-hidden="true"></span>

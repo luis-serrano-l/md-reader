@@ -285,13 +285,31 @@ function applyNoteFilter() {
   showFilterNone();
   markActive();
 }
-noteFilter.addEventListener('input', applyNoteFilter);
-noteFilter.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && noteFilter.value) {
-    event.preventDefault();
-    event.stopPropagation(); // not also out of full screen
+// The field is there only once its button (or Ctrl+E) asked for it; putting it away empties it.
+const noteFilterBox = $('mdr-note-filter-box');
+const noteFilterOpen = $('mdr-note-filter-open');
+function showNoteFilter(shown) {
+  const inside = noteFilterBox.contains(document.activeElement);
+  noteFilterBox.hidden = !shown;
+  noteFilterOpen.setAttribute('aria-expanded', String(shown));
+  if (shown) {
+    noteFilter.focus();
+    noteFilter.select();
+    return;
+  }
+  if (noteFilter.value) {
     noteFilter.value = '';
     applyNoteFilter();
+  }
+  if (inside) noteFilterOpen.focus();
+}
+noteFilterOpen.addEventListener('click', () => showNoteFilter(noteFilterBox.hidden));
+noteFilter.addEventListener('input', applyNoteFilter);
+noteFilter.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    event.stopPropagation(); // not also out of full screen
+    showNoteFilter(false);
   } else if (event.key === 'Enter') {
     event.preventDefault();
     if (filtering()) rootsEl.querySelector('.root:not([hidden]) .file')?.click(); // the first match
@@ -1745,7 +1763,10 @@ function closeFind() {
   findCount.textContent = '';
   if (focused) desk.focus();
 }
-findButton.addEventListener('click', () => (find.open ? closeFind() : openFind()));
+// With no note open there is nothing to find in: the button goes to the search in all notes.
+findButton.addEventListener('click', () => (find.open ? closeFind() : state.current ? openFind() : openSearch()));
+// "All notes": what is in the field is looked for everywhere.
+$('mdr-find-all').addEventListener('click', () => openSearch(findInput.value));
 $('mdr-find-close').addEventListener('click', closeFind);
 $('mdr-find-prev').addEventListener('click', () => showMatch(find.current - 1));
 $('mdr-find-next').addEventListener('click', () => showMatch(find.current + 1));
@@ -1912,13 +1933,17 @@ searchScope.addEventListener('change', (event) => {
   syncScope();
 });
 
-function openSearch() {
+// `text`: what "Find in note" holds, to look for everywhere; long enough, it is searched at once.
+function openSearch(text = '') {
   if (searchDialog.open) return;
   showSearchMode();
   drawScope();
   searchDialog.showModal();
+  const carried = typeof text === 'string' ? text.trim() : '';
+  if (carried) searchInput.value = carried;
   searchInput.focus();
   searchInput.select();
+  if (carried && !cleanQuery(carried).error && carried !== search.query) $('mdr-search-form').requestSubmit();
 }
 function setSearchBusy(busy) {
   search.busy = busy;
@@ -2029,7 +2054,6 @@ async function openHit(rootId, path, line, query) {
   if (index >= 0) await showMatch(index);
   if (!other) noteJump(from);
 }
-$('mdr-search-open').addEventListener('click', openSearch);
 $('mdr-search-close').addEventListener('click', () => searchDialog.close());
 $('mdr-search-form').addEventListener('submit', (event) => {
   event.preventDefault();
@@ -2678,7 +2702,16 @@ document.addEventListener('keydown', (event) => {
   if ((event.ctrlKey || event.metaKey) && !event.altKey && event.shiftKey && (event.key === 'f' || event.key === 'F')) {
     if (document.querySelector('dialog[open]')) return;
     event.preventDefault();
-    openSearch();
+    openSearch(find.open ? findInput.value : '');
+    return;
+  }
+  // Ctrl+E: the field that finds a file by its name, with the list it narrows.
+  if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && (event.key === 'e' || event.key === 'E')) {
+    if (document.querySelector('dialog[open]') || !state.roots.length) return;
+    event.preventDefault();
+    if (isFull()) app.classList.add('chrome', 'list'); // in full screen the list lies over the note
+    else if (!panelShown('sidebar')) showPanel('sidebar', true);
+    showNoteFilter(true);
     return;
   }
   // Ctrl+F: the search field. In a browser, once more from the field gives the browser's own.

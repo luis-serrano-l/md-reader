@@ -172,8 +172,10 @@ file busy".
   contains what was typed (case ignored), with their folders. The field above the list
   (`#mdr-note-filter`, "Find a note by its name" in `app.js`) draws every source through it
   while it has text (`filtering()`): all folders open, a source without a match hidden, and
-  no open or closed folder or source is stored meanwhile. `Esc` empties it, `Enter` opens
-  the first match.
+  no open or closed folder or source is stored meanwhile. The field is hidden until its
+  button at the top of the list (`#mdr-note-filter-open`) or Ctrl+E asks for it
+  (`showNoteFilter()`); `Esc` or the button again puts it away and empties it, `Enter`
+  opens the first match.
   Hidden folders and files (`setHidden`, `pruneHidden`, `withoutHidden`, `hiddenAmong`):
   a list of paths for each source (`mdr:hidden:<source>`, this device only; `removeRoot`
   deletes it). A hidden row leaves the list and the search by name; the folder it was in
@@ -192,8 +194,10 @@ file busy".
   `filePaths`, `pieces` and `pickMatch`, pure, tested in `test/search.test.js`: one result
   for each line that holds the text (case ignored, `fold` of `find.js`), at least 2
   characters, 200 results (`MAX_HITS`). `app.js` ("Search in all notes") has the dialog
-  (`#mdr-search`, opened by `#mdr-search-open` at the top of the list or Ctrl+Shift+F; the
-  search starts on submit, not while typing): every source, or the folders and files ticked
+  (`#mdr-search`, opened from "Find in note" by its "All notes" button (`#mdr-find-all`) or
+  Ctrl+Shift+F, with the text of that field, searched at once when long enough
+  (`openSearch(text)`); with no note open the bar's search button opens it. Typed in the
+  dialog, a search starts on submit, not while typing): every source, or the folders and files ticked
   in `#mdr-search-scope` (`search.chosen`, memory only); hidden folders and files are never
   searched. A local source is searched by Rust: `backend.searchNotes` → the `search_notes`
   command → `RootStore::search_files` (the store's own walk, each file through

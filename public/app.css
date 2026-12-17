@@ -78,7 +78,7 @@ a.btn { text-decoration: none; }
             transition: background-color 0.12s, color 0.12s; }
 .icon-btn:hover { background: var(--ui-btn); }
 .icon-btn:active { background: var(--ui-btn-hover); }
-.icon-btn[aria-pressed="true"] { background: var(--ui-active); color: var(--ui-head); }
+.icon-btn:is([aria-pressed="true"], #mdr-note-filter-open[aria-expanded="true"]) { background: var(--ui-active); color: var(--ui-head); }
 .icon-btn:disabled { opacity: 0.5; cursor: default; }
 .icon { display: block; width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.75;
         stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
@@ -105,7 +105,7 @@ a.btn { text-decoration: none; }
 .note-filter { padding: 8px 13px 0; }
 .note-filter input { display: block; box-sizing: border-box; width: 100%; }
 .note-filter-none { margin: 8px 0 0; color: var(--ui-muted); font-size: var(--text-s); }
-.sidebar:has(.roots-empty) .note-filter { display: none; } /* nothing to look through yet */
+.note-filter[hidden], .sidebar:has(.roots-empty) :is(.note-filter, #mdr-note-filter-open) { display: none; } /* nothing to look through yet */
 .roots-empty { color: var(--ui-muted); padding: 8px; line-height: var(--loose); }
 
 .root { margin-bottom: 13px; position: relative; }
@@ -237,6 +237,10 @@ a.btn { text-decoration: none; }
 .find input { flex: 0 1 233px; width: 233px; min-width: 89px; }
 .find input::placeholder, .note-filter input::placeholder { color: var(--ui-muted); opacity: 1; }
 .find input:focus-visible, .note-filter input:focus-visible { outline-offset: 0; }
+/* From the note to all notes: the same text, looked for everywhere. */
+.find-all { flex: none; display: flex; align-items: center; gap: 5px; height: var(--btn); padding: 0 8px; font-size: var(--text-s); white-space: nowrap; }
+.find-all .icon { width: 21px; height: 21px; }
+@media (max-width: 720px) { .find-all-label { display: none; } .find-all { width: var(--btn); justify-content: center; padding: 0; } }
 .find-count { flex: none; min-width: 55px; padding: 0 5px; text-align: center; font-size: var(--text-s); color: var(--ui-muted);
               font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* Smaller, the size, larger: one control. */
