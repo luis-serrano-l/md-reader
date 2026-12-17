@@ -103,8 +103,10 @@
 .sheet .fold > summary { list-style: none; cursor: pointer; font-family: var(--font-head); font-weight: 600; color: var(--fold-ink);
                          padding: 3pt 0; break-after: avoid; }
 .sheet .fold > summary::-webkit-details-marker { display: none; }
-/* The triangle is cut out of a box of one size, so the text beside it never moves. */
-.sheet .fold > summary::before { content: ""; display: inline-block; width: 5pt; height: 5pt; margin: 0 5pt 0 0; vertical-align: middle; background: var(--fold-mark);
+/* The triangle is cut out of a box of one size, so the text beside it never moves. It stands
+   on the baseline, lifted to the middle of a capital letter (0.7em where `cap` is not known). */
+.sheet .fold > summary::before { content: ""; display: inline-block; width: 5pt; height: 5pt; margin: 0 5pt calc((0.7em - 5pt) / 2) 0;
+                                 margin-bottom: calc((1cap - 5pt) / 2); background: var(--fold-mark);
                                  clip-path: polygon(0 0, 100% 50%, 0 100%); print-color-adjust: exact; }
 /* Open: pointing down, its top edge level. */
 .sheet .fold[open] > summary::before { clip-path: polygon(0 0, 100% 0, 50% 100%); }
