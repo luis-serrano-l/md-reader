@@ -1921,8 +1921,11 @@ function drawScope() {
     if (!paths.size) search.chosen.delete(id);
   }
   syncScope();
-  // The sources are open, and so is every folder with something ticked in it.
-  for (const fold of searchScope.querySelectorAll(':scope > li > details')) fold.open = true;
+  // The sources start closed, so that all of them are seen at once (an open one fills the
+  // box and the next is below its edge); a lone source is open, and so is every source or
+  // folder with something ticked in it.
+  const sources = searchScope.querySelectorAll(':scope > li > details');
+  if (searchScope.children.length === 1) for (const fold of sources) fold.open = true;
   for (const box of searchScope.querySelectorAll('input:checked:not(:disabled)')) {
     for (let fold = box.closest('li').parentElement.closest('details'); fold; fold = fold.parentElement.closest('details')) fold.open = true;
   }
