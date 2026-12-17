@@ -238,15 +238,24 @@ a.btn { text-decoration: none; }
 .find input, .note-filter input { height: var(--btn); padding: 0 13px; font: inherit; font-size: var(--text-s);
               border: 1px solid var(--ui-line); border-radius: var(--radius); background: var(--ui-field); color: var(--ui-ink);
               appearance: none; -webkit-appearance: none; }
-.find input { flex: 0 1 233px; width: 233px; min-width: 89px; }
+/* The field holds the match counter at its right end ("3 / 12"), as a browser's own find bar
+   does: empty, the counter takes no room, so the placeholder has the whole field, and no
+   button moves when it shows. */
+.find-field { flex: 0 1 233px; display: flex; align-items: center; width: 233px; min-width: 144px; height: var(--btn);
+              border: 1px solid var(--ui-line); border-radius: var(--radius); background: var(--ui-field); }
+.find-field input { flex: 1; width: auto; min-width: 0; height: 100%; border: 0; border-radius: 0; background: none; }
+.find-field:has(.find-count:not(:empty)) input { padding-right: 5px; }
+.find-field:has(input:focus-visible) { outline: 2px solid var(--ui-accent); outline-offset: 0; }
 .find input::placeholder, .note-filter input::placeholder { color: var(--ui-muted); opacity: 1; }
-.find input:focus-visible, .note-filter input:focus-visible { outline-offset: 0; }
+.find-field input:focus-visible { outline: none; }
+.note-filter input:focus-visible { outline-offset: 0; }
 /* From the note to all notes: the same text, looked for everywhere. */
 .find-all { flex: none; display: flex; align-items: center; gap: 5px; height: var(--btn); padding: 0 8px; font-size: var(--text-s); white-space: nowrap; }
 .find-all .icon { width: 21px; height: 21px; }
 @media (max-width: 776px) { .find-all-label { display: none; } .find-all { width: var(--btn); justify-content: center; padding: 0; } }
-.find-count { flex: none; min-width: 55px; padding: 0 5px; text-align: center; font-size: var(--text-s); color: var(--ui-muted);
+.find-count { flex: none; padding: 0 13px 0 5px; font-size: var(--text-s); color: var(--ui-muted);
               font-variant-numeric: tabular-nums; white-space: nowrap; }
+.find-count:empty { padding: 0; }
 /* Smaller, the size, larger: one control. */
 .zoom { display: flex; align-items: center; justify-self: start; border-radius: var(--radius); background: var(--ui-btn); }
 .zoom .icon-btn:hover, .zoom-value:hover { background: var(--ui-btn-hover); }
@@ -473,7 +482,7 @@ a.btn { text-decoration: none; }
   /* The search takes the bar's place. */
   .bar.finding > :not(.find) { display: none; }
   .bar.finding .find { flex: 1; }
-  .find input { flex: 1; width: auto; }
+  .find-field { flex: 1; width: auto; }
 }
 @media (max-width: 480px) {
   .bar-sep { display: none; }
@@ -497,7 +506,8 @@ a.btn { text-decoration: none; }
   #mdr-fullscreen { display: none; }
   .recent-open { min-height: var(--tap); }
   .recent .recent-remove { width: var(--tap); height: var(--tap); margin-right: 0; }
-  .find input, .note-filter input { height: var(--tap); font-size: 16px; } /* 16px: an iPhone does not zoom into the field */
+  .find-field, .note-filter input { height: var(--tap); }
+  .find input, .note-filter input { font-size: 16px; } /* 16px: an iPhone does not zoom into the field */
   .file, .root summary, .dir summary, .show-hidden { padding-top: 8px; padding-bottom: 8px; }
   /* Room for the buttons of the source; --actions is how many it has (set in app.js). */
   .root > details > summary { padding-right: calc(var(--actions, 1) * 35px + 5px); }
@@ -514,7 +524,7 @@ a.btn { text-decoration: none; }
 /* A short window (a phone on its side): the bar and the paddings give their room to the note. */
 @media (max-height: 520px) {
   .bar { padding-top: calc(3px + env(safe-area-inset-top)); padding-bottom: 3px; }
-  .icon-btn, .zoom-value, .find input, .note-filter input { height: var(--btn); }
+  .icon-btn, .zoom-value, .find-field, .note-filter input { height: var(--btn); }
   .bar .icon-btn { width: var(--btn); }
   .crumb-root { display: none; }
   .desk { padding-top: 8px; padding-bottom: calc(34px + env(safe-area-inset-bottom)); }

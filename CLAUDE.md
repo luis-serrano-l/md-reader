@@ -130,7 +130,9 @@ file busy".
   a new search starts at: the first that begins in bold (`strong`), from the top of the note;
   with none, `runFind()` takes the first from the last match or from the top of the screen. `app.js` ("Find in note") turns them into
   ranges and marks them with the CSS Custom Highlight API (`mdr-find`, `mdr-find-current`,
-  styled in `study.css`), so the note's DOM is never changed. The two `Highlight` objects stay
+  styled in `study.css`), so the note's DOM is never changed. The match counter
+  (`#mdr-find-count`) sits inside the field, at its right end (`.find-field` in `app.css`
+  has the border; empty, the counter takes no room, so the placeholder is whole). The two `Highlight` objects stay
   registered and are emptied and filled (`clear()`, `add()`): WebKitGTK does not paint again
   when one is removed from `CSS.highlights`. A layout makes new text nodes:
   `layout()` searches again, and code that rebuilds the sheet outside it must too.

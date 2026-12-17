@@ -38,8 +38,10 @@
         <nav class="recent" id="mdr-recent-list" popover aria-label="Recent notes"></nav>
         <span class="bar-gap" aria-hidden="true"></span>
         <search class="find" id="mdr-find-box">
-          <input type="search" id="mdr-find-input" placeholder="Find in note" aria-label="Find in note" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
-          <span class="find-count" id="mdr-find-count" role="status"></span>
+          <span class="find-field">
+            <input type="search" id="mdr-find-input" placeholder="Find in note" aria-label="Find in note" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+            <span class="find-count" id="mdr-find-count" role="status"></span>
+          </span>
           <button type="button" class="icon-btn" id="mdr-find-prev" data-icon="up" title="Previous match (Shift+Enter)" aria-label="Previous match"></button>
           <button type="button" class="icon-btn" id="mdr-find-next" data-icon="down" title="Next match (Enter)" aria-label="Next match"></button>
           <button type="button" class="btn find-all" id="mdr-find-all" title="Search this text in all notes (Ctrl+Shift+F)" aria-label="Search in all notes"><span data-icon="search-notes"></span><span class="find-all-label">All notes</span></button>
