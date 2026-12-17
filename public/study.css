@@ -104,7 +104,7 @@
                          padding: 3pt 0; break-after: avoid; }
 .sheet .fold > summary::-webkit-details-marker { display: none; }
 /* The triangle is cut out of a box of one size, so the text beside it never moves. */
-.sheet .fold > summary::before { content: ""; display: inline-block; width: 5pt; height: 5pt; margin: 0 5pt 0 0; background: var(--fold-mark);
+.sheet .fold > summary::before { content: ""; display: inline-block; width: 5pt; height: 5pt; margin: 0 5pt 0 0; vertical-align: middle; background: var(--fold-mark);
                                  clip-path: polygon(0 0, 100% 50%, 0 100%); print-color-adjust: exact; }
 /* Open: pointing down, its top edge level. */
 .sheet .fold[open] > summary::before { clip-path: polygon(0 0, 100% 0, 50% 100%); }
