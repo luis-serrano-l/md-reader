@@ -243,7 +243,7 @@ a.btn { text-decoration: none; }
    It is in the middle of the bar. */
 .bar.finding > :not(.find) { display: none; }
 .bar.finding { justify-content: center; }
-.find input, .note-filter input { height: var(--btn); padding: 0 13px; font: inherit; font-size: var(--text-s);
+.find input, .note-filter input { height: 27px; padding: 0 13px; font: inherit; font-size: var(--text-s);
               border: 1px solid var(--ui-line); border-radius: var(--radius); background: var(--ui-field); color: var(--ui-ink);
               appearance: none; -webkit-appearance: none; }
 /* The field holds the match counter at its right end ("3 / 12"), as a browser's own find bar
@@ -518,9 +518,8 @@ a.btn { text-decoration: none; }
   #mdr-fullscreen { display: none; }
   .recent-open { min-height: var(--tap); }
   .recent .recent-remove { width: var(--tap); height: var(--tap); margin-right: 0; }
-  /* The field in the bar is a step lower than the buttons beside it: its border makes it look as tall. */
-  .find-field { height: var(--btn); }
-  .note-filter input { height: var(--tap); }
+  /* A field is a step lower than the buttons beside it: its border makes it look as tall. */
+  .find-field, .note-filter input { height: var(--btn); }
   .find input, .note-filter input { font-size: 16px; } /* 16px: an iPhone does not zoom into the field */
   .file, .root summary, .dir summary, .show-hidden { padding-top: 8px; padding-bottom: 8px; }
   /* Room for the buttons of the source; --actions is how many it has (set in app.js). */
@@ -538,7 +537,7 @@ a.btn { text-decoration: none; }
 /* A short window (a phone on its side): the bar and the paddings give their room to the note. */
 @media (max-height: 520px) {
   .bar { padding-top: calc(3px + env(safe-area-inset-top)); padding-bottom: 3px; }
-  .icon-btn, .zoom-value, .note-filter input { height: var(--btn); }
+  .icon-btn, .zoom-value { height: var(--btn); }
   .bar .icon-btn { width: var(--btn); }
   .crumb-root { display: none; }
   .desk { padding-top: 8px; padding-bottom: calc(34px + env(safe-area-inset-bottom)); }
