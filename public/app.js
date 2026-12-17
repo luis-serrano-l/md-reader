@@ -5,7 +5,7 @@ import { createRenderer } from './render.js';
 import { paginate, currentPage } from './pages.js';
 import { icon, setIcon, fillIcons } from './icons.js';
 import { isRef } from './github-url.js'; // `sourceAddress` too, when Print comes back (noteAddress)
-import { findMatches } from './find.js';
+import { findMatches, firstMarked } from './find.js';
 import { MAX_HITS, MAX_NOTES, cleanQuery, searchText, inScope, filePaths, pieces, pickMatch } from './search.js';
 import { clean, visit, without } from './recent.js';
 import {
@@ -1717,8 +1717,9 @@ function showMatch(index, { scroll = true } = {}) {
 }
 
 // Searches the note for what the field says. `keep`: after a new layout, the same match
-// stays the current one and nothing scrolls. Otherwise the current one is the first match
-// from where the last one was, or from the top of what is on screen.
+// stays the current one and nothing scrolls. Otherwise the current one is the first match in
+// bold of the whole note, where the term is defined; with none in bold, the first match from
+// where the last one was, or from the top of what is on screen.
 function runFind({ keep = false } = {}) {
   const before = find.ranges[find.current];
   const groups = state.current ? findBlocks() : [];
@@ -1735,6 +1736,8 @@ function runFind({ keep = false } = {}) {
     for (const range of find.ranges) marks.all.add(range);
   }
   if (keep) return showMatch(Math.min(Math.max(find.current, 0), find.ranges.length - 1), { scroll: false });
+  const bold = firstMarked(found, groups.map((nodes) => nodes.map((node) => Boolean(node.parentElement.closest('strong')))));
+  if (bold >= 0) return showMatch(bold);
   let index = -1;
   if (before?.startContainer.isConnected) {
     index = find.ranges.findIndex((range) => range.compareBoundaryPoints(Range.START_TO_START, before) >= 0);

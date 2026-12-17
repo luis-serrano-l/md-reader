@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { findMatches, fold } from '../public/find.js';
+import { findMatches, firstMarked, fold } from '../public/find.js';
 
 const spots = (blocks, query) =>
   findMatches(blocks, query).map((m) => [m.block, m.start.node, m.start.offset, m.end.node, m.end.offset]);
@@ -46,4 +46,24 @@ test('positions hold after a letter whose lower case is longer', () => {
 test('characters of a regular expression are plain text', () => {
   assert.deepEqual(spots([['a.c abc (x)']], 'a.c'), [[0, 0, 0, 0, 3]]);
   assert.deepEqual(spots([['a.c abc (x)']], '(x)'), [[0, 0, 8, 0, 11]]);
+});
+
+test('a search starts at the first match in bold', () => {
+  const blocks = [['a thread runs'], ['A ', 'thread', ' is a path; a ', 'thread pool', ' has many']];
+  const marked = [[false], [false, true, false, true, false]];
+  const matches = findMatches(blocks, 'thread');
+  assert.equal(matches.length, 3);
+  assert.equal(firstMarked(matches, marked), 1);
+});
+
+test('a match that only ends in bold does not count', () => {
+  const blocks = [['run ', 'queue']];
+  assert.equal(firstMarked(findMatches(blocks, 'run queue'), [[false, true]]), -1);
+  assert.equal(firstMarked(findMatches(blocks, 'queue'), [[false, true]]), 0);
+});
+
+test('no match in bold, or no match at all, gives -1', () => {
+  assert.equal(firstMarked(findMatches([['abc abc']], 'abc'), [[false]]), -1);
+  assert.equal(firstMarked([], [[true]]), -1);
+  assert.equal(firstMarked(findMatches([['abc']], 'abc'), []), -1);
 });

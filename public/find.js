@@ -42,3 +42,10 @@ export function findMatches(blocks, query) {
   });
   return matches;
 }
+
+// The match a new search starts at: the first one that begins in marked text (bold, where a
+// note writes the term it defines). `marked` has the shape of `blocks`: true for a text node
+// that is marked. -1 when no match begins in one.
+export function firstMarked(matches, marked) {
+  return matches.findIndex((match) => marked[match.block]?.[match.start.node] === true);
+}
