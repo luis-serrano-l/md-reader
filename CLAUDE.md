@@ -108,7 +108,11 @@ file busy".
   What the reader opened or closed is kept while the note is open (`state.folds`, by order in
   the note, memory only) and put back by every layout (`applyFolds()`, on the sheet and on
   the copy the pages are cut from). A fold that opens or closes in pages view lays the note
-  out again (`foldChanged()`); `pages.js` moves a closed fold whole and cuts an open one
+  out again (`foldChanged()`). There the app opens and closes it itself: the click on its
+  line is stopped, `state.folds` gets the new state and the pages are cut, so the fold is
+  never seen open on the old pages (the browser would open it first and spill it over the
+  page); `reveal()` does the same.
+  `pages.js` moves a closed fold whole and cuts an open one
   between its blocks (`splitFold`: the rest is a `div.fold.cont`, the summary never stays
   alone). Code that shows a node that may be folded away calls `reveal(node)` first: it
   returns null, or in pages view a promise for the new layout, after which the node has to

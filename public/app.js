@@ -843,6 +843,18 @@ function foldChanged() {
   placeJumpBack();
   return null;
 }
+// In pages view the app opens and closes a fold itself: the browser would open it at once,
+// spill it over its page, and only then say so. Here the pages are cut first and the fold
+// shows open with them. Enter and Space on the line come as a click too.
+sheet.addEventListener('click', (event) => {
+  if (!sheet.classList.contains('paged') || event.defaultPrevented) return;
+  const line = event.target.closest?.('details.fold > summary');
+  if (!line || event.target.closest('a, button, input')) return;
+  event.preventDefault();
+  const fold = line.parentElement;
+  state.folds.set(folds().indexOf(fold), !fold.open);
+  relayout();
+});
 // `toggle` does not bubble: it is caught on the way down.
 sheet.addEventListener('toggle', (event) => {
   const fold = event.target;
@@ -871,10 +883,12 @@ function reveal(node) {
   const shut = closedFolds(node);
   if (!shut.length) return null;
   const all = folds();
+  const paged = sheet.classList.contains('paged');
   for (const fold of shut) {
+    state.folds.set(all.indexOf(fold), true);
+    if (paged) continue; // the new pages show it open (see the click on a fold's line)
     fold.open = true;
     fold.dataset.was = 'true';
-    state.folds.set(all.indexOf(fold), true);
   }
   return foldChanged();
 }
