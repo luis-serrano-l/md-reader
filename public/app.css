@@ -260,6 +260,11 @@ a.btn { text-decoration: none; }
 /* From the note to all notes: the same text, looked for everywhere. */
 .find-all { flex: none; display: flex; align-items: center; gap: 5px; height: var(--btn); padding: 0 8px; font-size: var(--text-s); white-space: nowrap; }
 .find-all .icon { width: 21px; height: 21px; }
+/* Two groups: the field with its arrows, then what leaves the note (all notes, close). The
+   space between them shrinks with the bar and is gone where the field needs it. */
+.find-all { margin-left: 21px; }
+@media (max-width: 760px) { .find-all { margin-left: 13px; } }
+@media (max-width: 377px) { .find-all { margin-left: 0; } }
 @media (max-width: 776px) { .find-all-label { display: none; } .find-all { width: var(--btn); justify-content: center; padding: 0; } }
 .find-count { flex: none; padding: 0 13px 0 5px; font-size: var(--text-s); color: var(--ui-muted);
               font-variant-numeric: tabular-nums; white-space: nowrap; }
